@@ -1,0 +1,131 @@
+package controller
+
+import (
+	"log"
+
+	"github.com/gofiber/fiber/v2"
+	"mitra-bengkel/internal/dto/auth"
+	"mitra-bengkel/internal/dto/response"
+	"mitra-bengkel/internal/service"
+	"mitra-bengkel/internal/util"
+)
+
+type AuthController struct {
+	authService   *service.AuthService
+	googleService *service.GoogleOAuthService
+}
+
+func NewAuthController(authService *service.AuthService, googleService *service.GoogleOAuthService) *AuthController {
+	return &AuthController{authService: authService, googleService: googleService}
+}
+
+func (h *AuthController) Login(c *fiber.Ctx) error {
+	var req auth.LoginRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
+	}
+	if err := util.ValidateStruct(req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Validasi gagal", err.Error()))
+	}
+
+	log.Printf("[auth] login request: %s", req.Email)
+	resp, err := h.authService.Login(req.Email, req.Password)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Login berhasil", resp))
+}
+
+func (h *AuthController) Register(c *fiber.Ctx) error {
+	var req auth.RegisterRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
+	}
+	if err := util.ValidateStruct(req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Validasi gagal", err.Error()))
+	}
+
+	log.Printf("[auth] register request: %s", req.Email)
+	resp, err := h.authService.Register(req)
+	if err != nil {
+		return err
+	}
+	return c.Status(fiber.StatusCreated).JSON(response.Success("Registrasi berhasil", resp))
+}
+
+func (h *AuthController) GoogleAuth(c *fiber.Ctx) error {
+	var req auth.GoogleAuthRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
+	}
+	if err := util.ValidateStruct(req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Validasi gagal", err.Error()))
+	}
+
+	log.Printf("[auth] google login request")
+	resp, err := h.googleService.AuthenticateWithGoogle(req.IDToken)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Google OAuth login berhasil", resp))
+}
+
+func (h *AuthController) GetProfile(c *fiber.Ctx) error {
+	email := util.GetCurrentUserEmail(c)
+	if email == "" {
+		return c.Status(fiber.StatusUnauthorized).
+			JSON(response.Error("Gagal mengambil profil", "User tidak terautentikasi"))
+	}
+
+	resp, err := h.authService.GetProfile(email)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Berhasil mengambil profil", resp))
+}
+
+func (h *AuthController) UpdateProfile(c *fiber.Ctx) error {
+	email := util.GetCurrentUserEmail(c)
+	if email == "" {
+		return c.Status(fiber.StatusUnauthorized).
+			JSON(response.Error("Gagal mengupdate profil", "User tidak terautentikasi"))
+	}
+
+	var req auth.UpdateProfileRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
+	}
+
+	resp, err := h.authService.UpdateProfile(email, req)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Berhasil mengupdate profil", resp))
+}
+
+func (h *AuthController) Logout(c *fiber.Ctx) error {
+	email := util.GetCurrentUserEmail(c)
+	if email == "" {
+		return c.Status(fiber.StatusUnauthorized).
+			JSON(response.Error("Gagal melakukan logout", "User tidak terautentikasi"))
+	}
+	token := util.GetCurrentUserToken(c)
+	resp := h.authService.Logout(email, token)
+	return c.JSON(response.Success("Logout berhasil", resp))
+}
+
+func (h *AuthController) RefreshToken(c *fiber.Ctx) error {
+	var req auth.RefreshTokenRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
+	}
+	if err := util.ValidateStruct(req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Validasi gagal", err.Error()))
+	}
+
+	resp, err := h.authService.RefreshToken(req.RefreshToken)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Token berhasil di-refresh", resp))
+}

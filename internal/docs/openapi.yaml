@@ -1,0 +1,327 @@
+openapi: 3.0.3
+info:
+  title: Mitra Bengkel - Auth Service API
+  description: >
+    Dokumentasi API untuk service autentikasi Mitra Bengkel.
+    Endpoint yang ditandai dengan ikon gembok membutuhkan header
+    `Authorization: Bearer <access_token>`.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8082
+    description: Local development
+
+tags:
+  - name: Auth
+    description: Autentikasi & manajemen profil pengguna
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login dengan email & password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: user@example.com
+              password: rahasia123
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: Body atau validasi tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrasi pengguna baru
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              email: user@example.com
+              password: rahasia123
+              nama: Budi Santoso
+              noTelepon: "081234567890"
+              alamat: Jl. Merdeka No. 1
+              roleId: null
+      responses:
+        '201':
+          description: Registrasi berhasil
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/BaseResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: Body atau validasi tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/google-auth:
+    post:
+      tags: [Auth]
+      summary: Login / registrasi dengan Google OAuth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleAuthRequest'
+            example:
+              idToken: eyJhbGciOiJSUzI1NiIsImtpZCI6...
+      responses:
+        '200':
+          description: Google OAuth login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: Body atau validasi tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+            example:
+              refresh_token: eyJhbGciOiJIUzI1NiIsInR5cCI6...
+      responses:
+        '200':
+          description: Token berhasil di-refresh
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/BaseResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          access_token: { type: string }
+                          refresh_token: { type: string }
+                          token_type: { type: string, example: Bearer }
+                          expires_in: { type: integer, example: 3600 }
+        '400':
+          description: Refresh token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/profile:
+    get:
+      tags: [Auth]
+      summary: Ambil profil pengguna saat ini
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berhasil mengambil profil
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/BaseResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: User tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Auth]
+      summary: Update profil pengguna saat ini
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+            example:
+              nama: Budi Updated
+              noTelepon: "081298765432"
+              alamat: Jl. Baru No. 5
+              namaPerusahaan: Bengkel Jaya
+              namaCabang: Cabang Pusat
+      responses:
+        '200':
+          description: Berhasil mengupdate profil
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/BaseResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: User tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout (blacklist token saat ini)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logout berhasil
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/BaseResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          message: { type: string, example: Logout berhasil }
+        '401':
+          description: User tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    RegisterRequest:
+      type: object
+      required: [email, password, nama, noTelepon, alamat]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6 }
+        nama: { type: string }
+        noTelepon: { type: string }
+        alamat: { type: string }
+        roleId: { type: integer, format: int64, nullable: true }
+
+    GoogleAuthRequest:
+      type: object
+      required: [idToken]
+      properties:
+        idToken: { type: string }
+
+    RefreshTokenRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        nama: { type: string, nullable: true }
+        noTelepon: { type: string, nullable: true }
+        alamat: { type: string, nullable: true }
+        password: { type: string, nullable: true }
+        newPassword: { type: string, nullable: true }
+        roleId: { type: integer, format: int64, nullable: true }
+        namaPerusahaan: { type: string, nullable: true }
+        namaCabang: { type: string, nullable: true }
+        alamatPerusahaan: { type: string, nullable: true }
+        alamatCabang: { type: string, nullable: true }
+
+    UserResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string }
+        nama: { type: string }
+        role: { type: string }
+        roleNama: { type: string }
+        googleId: { type: string }
+        profilePicture: { type: string }
+        emailVerified: { type: boolean, nullable: true }
+        namaPerusahaan: { type: string }
+        namaCabang: { type: string }
+        statusPlatform: { type: string }
+        platformExpiredAt: { type: string, format: date-time, nullable: true }
+        platformGraceUntil: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    TokenResponse:
+      type: object
+      properties:
+        status: { type: boolean, example: true }
+        message: { type: string, example: Login berhasil }
+        data:
+          type: object
+          properties:
+            access_token: { type: string }
+            refresh_token: { type: string }
+            token_type: { type: string, example: Bearer }
+            expires_in: { type: integer, example: 3600 }
+            data:
+              $ref: '#/components/schemas/UserResponse'
+
+    BaseResponse:
+      type: object
+      properties:
+        status: { type: boolean, example: true }
+        message: { type: string }
+
+    ErrorResponse:
+      type: object
+      properties:
+        status: { type: boolean, example: false }
+        message: { type: string, example: Validasi gagal }
