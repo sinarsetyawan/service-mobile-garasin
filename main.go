@@ -20,7 +20,7 @@ func main() {
 	router.Setup(app)
 
 	addr := ":" + config.App.AppPort
-	log.Printf("[server] listening on %s", addr)
+	log.Printf("[server] listening osn %s", addr)
 	if err := app.Listen(addr); err != nil {
 		log.Fatalf("[server] gagal start: %v", err)
 	}
