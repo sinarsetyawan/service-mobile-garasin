@@ -1,0 +1,363 @@
+basePath: /
+definitions:
+  auth.GoogleAuthRequest:
+    properties:
+      idToken:
+        type: string
+    required:
+    - idToken
+    type: object
+  auth.JwtResponse:
+    properties:
+      access_token:
+        type: string
+      expires_in:
+        type: integer
+      refresh_token:
+        type: string
+      token_type:
+        type: string
+      user:
+        $ref: '#/definitions/auth.UserResponse'
+    type: object
+  auth.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  auth.RefreshTokenRequest:
+    properties:
+      refresh_token:
+        type: string
+    required:
+    - refresh_token
+    type: object
+  auth.RegisterRequest:
+    properties:
+      alamat:
+        type: string
+      email:
+        type: string
+      jenisKelamin:
+        type: string
+      nama:
+        type: string
+      noHp:
+        type: string
+      password:
+        minLength: 6
+        type: string
+      tanggalLahir:
+        type: string
+    required:
+    - email
+    - nama
+    - noHp
+    - password
+    type: object
+  auth.UpdateProfileRequest:
+    properties:
+      alamat:
+        type: string
+      fotoProfile:
+        type: string
+      jenisKelamin:
+        type: string
+      nama:
+        type: string
+      newPassword:
+        type: string
+      noHp:
+        type: string
+      password:
+        type: string
+      tanggalLahir:
+        type: string
+    type: object
+  auth.UserResponse:
+    properties:
+      alamat:
+        type: string
+      createdAt:
+        type: string
+      email:
+        type: string
+      emailVerified:
+        type: boolean
+      fotoProfile:
+        type: string
+      id:
+        type: integer
+      jenisKelamin:
+        type: string
+      nama:
+        type: string
+      namaPerusahaan:
+        type: string
+      noHp:
+        type: string
+      platformExpiredAt:
+        type: string
+      platformGraceUntil:
+        type: string
+      provider:
+        type: string
+      providerId:
+        type: string
+      role:
+        type: string
+      status:
+        type: string
+      statusPlatform:
+        type: string
+      tanggalLahir:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  response.SwaggerErrorResponse:
+    properties:
+      message:
+        example: Validasi gagal
+        type: string
+      status:
+        example: false
+        type: boolean
+    type: object
+  response.SwaggerJwtResponse:
+    properties:
+      data:
+        $ref: '#/definitions/auth.JwtResponse'
+      message:
+        example: Login berhasil
+        type: string
+      status:
+        example: true
+        type: boolean
+    type: object
+  response.SwaggerMessageResponse:
+    properties:
+      message:
+        example: Logout berhasil
+        type: string
+      status:
+        example: true
+        type: boolean
+    type: object
+  response.SwaggerUserResponse:
+    properties:
+      data:
+        $ref: '#/definitions/auth.UserResponse'
+      message:
+        example: Berhasil mengambil profil
+        type: string
+      status:
+        example: true
+        type: boolean
+    type: object
+host: localhost:8082
+info:
+  contact: {}
+  description: |-
+    Dokumentasi API untuk service autentikasi Mitra Bengkel.
+    Endpoint yang ditandai dengan ikon gembok membutuhkan header Authorization: Bearer <access_token>.
+  title: Mitra Bengkel - Auth Service API
+  version: 1.0.0
+paths:
+  /api/auth/google-auth:
+    post:
+      consumes:
+      - application/json
+      description: Autentikasi pengguna menggunakan Google ID token
+      parameters:
+      - description: Google ID token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.GoogleAuthRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SwaggerJwtResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      summary: Login / registrasi dengan Google OAuth
+      tags:
+      - Auth
+  /api/auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Autentikasi pengguna menggunakan email dan password
+      parameters:
+      - description: Kredensial login
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SwaggerJwtResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      summary: Login dengan email & password
+      tags:
+      - Auth
+  /api/auth/logout:
+    post:
+      description: Mengakhiri sesi pengguna yang sedang login
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SwaggerMessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Logout pengguna
+      tags:
+      - Auth
+  /api/auth/profile:
+    get:
+      description: Mengambil data profil pengguna yang sedang login
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SwaggerUserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ambil profil pengguna
+      tags:
+      - Auth
+    put:
+      consumes:
+      - application/json
+      description: Memperbarui data profil pengguna yang sedang login
+      parameters:
+      - description: Data profil yang diperbarui
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.UpdateProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SwaggerUserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update profil pengguna
+      tags:
+      - Auth
+  /api/auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: Memperbarui access token menggunakan refresh token
+      parameters:
+      - description: Refresh token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.RefreshTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SwaggerJwtResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      summary: Refresh access token
+      tags:
+      - Auth
+  /api/auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Mendaftarkan akun pengguna baru
+      parameters:
+      - description: Data registrasi
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.SwaggerUserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      summary: Registrasi pengguna baru
+      tags:
+      - Auth
+securityDefinitions:
+  BearerAuth:
+    description: 'Masukkan token dengan format: Bearer <access_token>'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

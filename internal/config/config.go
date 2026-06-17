@@ -33,7 +33,7 @@ func Load() {
 	}
 
 	App = &AppConfig{
-		AppPort: getEnv("APP_PORT", "8082"),
+		AppPort: getEnv("APP_PORT", "8084"),
 
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "5432"),

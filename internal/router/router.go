@@ -2,16 +2,16 @@ package router
 
 import (
 	"mitra-bengkel/internal/controller"
-	"mitra-bengkel/internal/docs"
 	"mitra-bengkel/internal/middleware"
 	"mitra-bengkel/internal/repository"
 	"mitra-bengkel/internal/service"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/swagger"
 )
 
 func Setup(app *fiber.App) {
-	docs.Register(app)
+	app.Get("/swagger/*", swagger.HandlerDefault)
 
 	pelangganRepo := repository.NewPelangganRepository()
 
