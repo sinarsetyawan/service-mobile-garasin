@@ -45,6 +45,8 @@ definitions:
         type: string
       jenisKelamin:
         type: string
+      kodeLangganan:
+        type: string
       nama:
         type: string
       noHp:
@@ -56,6 +58,7 @@ definitions:
         type: string
     required:
     - email
+    - kodeLangganan
     - nama
     - noHp
     - password
@@ -119,6 +122,16 @@ definitions:
         type: string
       updatedAt:
         type: string
+    type: object
+  booking.CreateBookingRequest:
+    properties:
+      cabangId:
+        type: integer
+      tanggalBooking:
+        type: string
+    required:
+    - cabangId
+    - tanggalBooking
     type: object
   response.SwaggerErrorResponse:
     properties:
@@ -354,6 +367,104 @@ paths:
       summary: Registrasi pengguna baru
       tags:
       - Auth
+  /api/booking:
+    get:
+      description: Mengambil semua booking milik pelanggan yang sedang login
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SwaggerMessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar booking saya
+      tags:
+      - Booking
+    post:
+      consumes:
+      - application/json
+      description: Membuat booking service baru pada bengkel dan tanggal yang dipilih
+      parameters:
+      - description: Data booking
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/booking.CreateBookingRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.SwaggerMessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Buat booking baru
+      tags:
+      - Booking
+  /api/booking/{id}/cancel:
+    post:
+      description: Membatalkan booking milik pelanggan yang sedang login
+      parameters:
+      - description: ID Booking
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SwaggerMessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Batalkan booking
+      tags:
+      - Booking
+  /api/booking/bengkel:
+    get:
+      description: Mengambil daftar bengkel (cabang) milik perusahaan pelanggan
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SwaggerMessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.SwaggerErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar bengkel
+      tags:
+      - Booking
 securityDefinitions:
   BearerAuth:
     description: 'Masukkan token dengan format: Bearer <access_token>'

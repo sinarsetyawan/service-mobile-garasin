@@ -1,0 +1,212 @@
+package service
+
+import (
+	"fmt"
+	"time"
+
+	bookingdto "mitra-bengkel/internal/dto/booking"
+	"mitra-bengkel/internal/exception"
+	"mitra-bengkel/internal/model"
+	"mitra-bengkel/internal/repository"
+)
+
+type BookingService struct {
+	bookingRepo   *repository.BookingRepository
+	kuotaRepo     *repository.KuotaAntrianRepository
+	cabangRepo    *repository.CabangRepository
+	pelangganRepo *repository.PelangganRepository
+	ppRepo        *repository.PelangganPerusahaanRepository
+}
+
+func NewBookingService(
+	bookingRepo *repository.BookingRepository,
+	kuotaRepo *repository.KuotaAntrianRepository,
+	cabangRepo *repository.CabangRepository,
+	pelangganRepo *repository.PelangganRepository,
+	ppRepo *repository.PelangganPerusahaanRepository,
+) *BookingService {
+	return &BookingService{
+		bookingRepo:   bookingRepo,
+		kuotaRepo:     kuotaRepo,
+		cabangRepo:    cabangRepo,
+		pelangganRepo: pelangganRepo,
+		ppRepo:        ppRepo,
+	}
+}
+
+// resolve maps a logged-in email to its pelanggan id and active perusahaan id.
+func (s *BookingService) resolve(email string) (pelangganID uint64, perusahaanID uint64, err error) {
+	pelanggan, err := s.pelangganRepo.FindByEmail(email)
+	if err != nil {
+		return 0, 0, err
+	}
+	if pelanggan == nil {
+		return 0, 0, exception.NewResourceNotFoundException("Pelanggan tidak ditemukan")
+	}
+
+	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
+	if err != nil {
+		return 0, 0, err
+	}
+	if pp == nil {
+		return 0, 0, exception.NewBusinessException("Pelanggan belum terhubung dengan bengkel manapun")
+	}
+	return pelanggan.ID, pp.PerusahaanID, nil
+}
+
+// ListBengkel returns the cabang of the customer's perusahaan.
+func (s *BookingService) ListBengkel(email string) ([]bookingdto.BengkelResponse, error) {
+	_, perusahaanID, err := s.resolve(email)
+	if err != nil {
+		return nil, err
+	}
+
+	cabangList, err := s.cabangRepo.ListByPerusahaanID(perusahaanID)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := make([]bookingdto.BengkelResponse, 0, len(cabangList))
+	for _, c := range cabangList {
+		resp = append(resp, bookingdto.BengkelResponse{
+			ID:         c.ID,
+			KodeCabang: c.KodeCabang,
+			NamaCabang: c.NamaCabang,
+			Alamat:     c.Alamat,
+			Telepon:    c.Telepon,
+		})
+	}
+	return resp, nil
+}
+
+// CreateBooking creates an ONLINE booking after double-booking and quota checks.
+func (s *BookingService) CreateBooking(email string, req bookingdto.CreateBookingRequest) (*bookingdto.BookingResponse, error) {
+	pelangganID, perusahaanID, err := s.resolve(email)
+	if err != nil {
+		return nil, err
+	}
+
+	// Validate cabang belongs to this perusahaan.
+	cabang, err := s.cabangRepo.FindByIDAndPerusahaanID(req.CabangID, perusahaanID)
+	if err != nil {
+		return nil, err
+	}
+	if cabang == nil {
+		return nil, exception.NewResourceNotFoundException("Bengkel tidak ditemukan")
+	}
+
+	// Parse the booking date (start of day, local time) and reject past dates.
+	bookingDate, err := time.ParseInLocation("2006-01-02", req.TanggalBooking, time.Local)
+	if err != nil {
+		return nil, exception.NewBusinessException("Format tanggal tidak valid (gunakan YYYY-MM-DD)")
+	}
+	today := time.Now().In(time.Local)
+	startToday := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.Local)
+	if bookingDate.Before(startToday) {
+		return nil, exception.NewBusinessException("Tanggal booking tidak boleh di masa lalu")
+	}
+
+	// Double-booking guard (per bengkel).
+	active, err := s.bookingRepo.ExistsActiveByPelangganAndCabang(pelangganID, req.CabangID)
+	if err != nil {
+		return nil, err
+	}
+	if active {
+		return nil, exception.NewBusinessException("Anda masih memiliki booking aktif di bengkel ini")
+	}
+
+	// Quota guard — skip when no quota is configured (unlimited).
+	kuota, err := s.kuotaRepo.FindByPerusahaanIDAndCabangID(perusahaanID, req.CabangID)
+	if err != nil {
+		return nil, err
+	}
+	if kuota != nil {
+		startOfDay := bookingDate
+		endOfDay := bookingDate.Add(24*time.Hour - time.Nanosecond)
+		count, err := s.bookingRepo.CountActiveOnlineByCabangAndDate(req.CabangID, startOfDay, endOfDay)
+		if err != nil {
+			return nil, err
+		}
+		if count >= int64(kuota.KuotaOnline) {
+			return nil, exception.NewBusinessException(fmt.Sprintf(
+				"Kuota online untuk tanggal %s sudah penuh (%d/%d)",
+				req.TanggalBooking, count, kuota.KuotaOnline))
+		}
+	}
+
+	booking := &model.BookingService{
+		PelangganID:    pelangganID,
+		PerusahaanID:   perusahaanID,
+		CabangID:       req.CabangID,
+		TanggalBooking: bookingDate,
+		StatusBooking:  model.BookingStatusBooked,
+		ChannelBooking: model.ChannelOnline,
+		CreatedBy:      &pelangganID,
+	}
+	if err := s.bookingRepo.Create(booking); err != nil {
+		return nil, err
+	}
+
+	resp := mapBookingToResponse(booking, cabang)
+	return &resp, nil
+}
+
+// ListBookings returns all bookings for the customer.
+func (s *BookingService) ListBookings(email string) ([]bookingdto.BookingResponse, error) {
+	pelangganID, _, err := s.resolve(email)
+	if err != nil {
+		return nil, err
+	}
+
+	list, err := s.bookingRepo.ListByPelanggan(pelangganID)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := make([]bookingdto.BookingResponse, 0, len(list))
+	for i := range list {
+		resp = append(resp, mapBookingToResponse(&list[i], list[i].Cabang))
+	}
+	return resp, nil
+}
+
+// CancelBooking sets an active booking to CANCEL.
+func (s *BookingService) CancelBooking(email string, id uint64) error {
+	pelangganID, _, err := s.resolve(email)
+	if err != nil {
+		return err
+	}
+
+	booking, err := s.bookingRepo.FindByIDAndPelanggan(id, pelangganID)
+	if err != nil {
+		return err
+	}
+	if booking == nil {
+		return exception.NewResourceNotFoundException("Booking tidak ditemukan")
+	}
+	if booking.StatusBooking != model.BookingStatusBooked &&
+		booking.StatusBooking != model.BookingStatusCheckin {
+		return exception.NewBusinessException("Booking ini tidak dapat dibatalkan")
+	}
+
+	booking.StatusBooking = model.BookingStatusCancel
+	booking.UpdatedBy = &pelangganID
+	return s.bookingRepo.Save(booking)
+}
+
+func mapBookingToResponse(b *model.BookingService, cabang *model.Cabang) bookingdto.BookingResponse {
+	resp := bookingdto.BookingResponse{
+		ID:             b.ID,
+		CabangID:       b.CabangID,
+		TanggalBooking: b.TanggalBooking,
+		StatusBooking:  b.StatusBooking,
+		ChannelBooking: b.ChannelBooking,
+		CreatedAt:      b.CreatedAt,
+	}
+	if cabang != nil {
+		resp.NamaCabang = cabang.NamaCabang
+		resp.AlamatCabang = cabang.Alamat
+		resp.TeleponCabang = cabang.Telepon
+	}
+	return resp
+}

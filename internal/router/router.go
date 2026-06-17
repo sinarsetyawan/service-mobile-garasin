@@ -16,12 +16,17 @@ func Setup(app *fiber.App) {
 	pelangganRepo := repository.NewPelangganRepository()
 	perusahaanRepo := repository.NewPerusahaanRepository()
 	ppRepo := repository.NewPelangganPerusahaanRepository()
+	cabangRepo := repository.NewCabangRepository()
+	bookingRepo := repository.NewBookingRepository()
+	kuotaRepo := repository.NewKuotaAntrianRepository()
 
 	loginAttemptService := service.NewLoginAttemptService()
 	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService)
 	googleService := service.NewGoogleOAuthService(pelangganRepo, ppRepo)
+	bookingService := service.NewBookingService(bookingRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo)
 
 	authController := controller.NewAuthController(authService, googleService)
+	bookingController := controller.NewBookingController(bookingService)
 
 	app.Use(middleware.JwtAuth())
 
@@ -36,4 +41,10 @@ func Setup(app *fiber.App) {
 	authGroup.Get("/profile", middleware.JwtRequired(), authController.GetProfile)
 	authGroup.Put("/profile", middleware.JwtRequired(), authController.UpdateProfile)
 	authGroup.Post("/logout", middleware.JwtRequired(), authController.Logout)
+
+	bookingGroup := api.Group("/booking", middleware.JwtRequired())
+	bookingGroup.Get("/bengkel", bookingController.ListBengkel)
+	bookingGroup.Get("/", bookingController.ListBookings)
+	bookingGroup.Post("/", bookingController.CreateBooking)
+	bookingGroup.Post("/:id/cancel", bookingController.CancelBooking)
 }
