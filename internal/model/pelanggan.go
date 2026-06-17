@@ -23,10 +23,8 @@ type Pelanggan struct {
 	DeviceType      string      `gorm:"column:device_type" json:"-"`
 	LoginAttempt    int         `gorm:"column:login_attempt;default:0" json:"-"`
 	BlockedUntil    *time.Time  `gorm:"column:blocked_until" json:"-"`
-	LastLoginAt     *time.Time  `gorm:"column:last_login_at" json:"last_login_at,omitempty"`
-	PerusahaanID    *uint64     `gorm:"column:perusahaan_id" json:"perusahaan_id"`
-	Perusahaan      *Perusahaan `gorm:"foreignKey:PerusahaanID" json:"perusahaan,omitempty"`
-	CreatedBy       *uint64     `gorm:"column:created_by" json:"created_by,omitempty"`
+	LastLoginAt     *time.Time `gorm:"column:last_login_at" json:"last_login_at,omitempty"`
+	CreatedBy       *uint64    `gorm:"column:created_by" json:"created_by,omitempty"`
 	UpdatedBy       *uint64     `gorm:"column:updated_by" json:"updated_by,omitempty"`
 	CreatedAt       time.Time   `gorm:"column:created_at;autoCreateTime" json:"created_at"`
 	UpdatedAt       time.Time   `gorm:"column:updated_at;autoUpdateTime" json:"updated_at"`

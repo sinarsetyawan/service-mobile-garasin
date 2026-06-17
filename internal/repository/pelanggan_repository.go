@@ -19,7 +19,7 @@ func NewPelangganRepository() *PelangganRepository {
 
 func (r *PelangganRepository) FindByEmail(email string) (*model.Pelanggan, error) {
 	var pelanggan model.Pelanggan
-	err := r.db.Preload("Perusahaan").
+	err := r.db.
 		Where("email = ?", email).First(&pelanggan).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -38,7 +38,7 @@ func (r *PelangganRepository) ExistsByEmail(email string) (bool, error) {
 
 func (r *PelangganRepository) FindByEmailOrProviderID(email, providerID string) (*model.Pelanggan, error) {
 	var pelanggan model.Pelanggan
-	err := r.db.Preload("Perusahaan").
+	err := r.db.
 		Where("email = ? OR provider_id = ?", email, providerID).First(&pelanggan).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

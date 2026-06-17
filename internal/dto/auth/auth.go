@@ -8,13 +8,14 @@ type LoginRequest struct {
 }
 
 type RegisterRequest struct {
-	Email        string  `json:"email" validate:"required,email"`
-	Password     string  `json:"password" validate:"required,min=6"`
-	Nama         string  `json:"nama" validate:"required"`
-	NoHp         string  `json:"noHp" validate:"required"`
-	Alamat       *string `json:"alamat"`
-	TanggalLahir *string `json:"tanggalLahir"`
-	JenisKelamin *string `json:"jenisKelamin"`
+	Email         string  `json:"email" validate:"required,email"`
+	Password      string  `json:"password" validate:"required,min=6"`
+	Nama          string  `json:"nama" validate:"required"`
+	NoHp          string  `json:"noHp" validate:"required"`
+	Alamat        *string `json:"alamat"`
+	TanggalLahir  *string `json:"tanggalLahir"`
+	JenisKelamin  *string `json:"jenisKelamin"`
+	KodeLangganan string  `json:"kodeLangganan" validate:"required"`
 }
 
 type GoogleAuthRequest struct {

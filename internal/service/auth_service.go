@@ -14,17 +14,23 @@ import (
 const rolePelanggan = "pelanggan"
 
 type AuthService struct {
-	pelangganRepo *repository.PelangganRepository
-	loginAttempt  *LoginAttemptService
+	pelangganRepo  *repository.PelangganRepository
+	perusahaanRepo *repository.PerusahaanRepository
+	ppRepo         *repository.PelangganPerusahaanRepository
+	loginAttempt   *LoginAttemptService
 }
 
 func NewAuthService(
 	pelangganRepo *repository.PelangganRepository,
+	perusahaanRepo *repository.PerusahaanRepository,
+	ppRepo *repository.PelangganPerusahaanRepository,
 	loginAttempt *LoginAttemptService,
 ) *AuthService {
 	return &AuthService{
-		pelangganRepo: pelangganRepo,
-		loginAttempt:  loginAttempt,
+		pelangganRepo:  pelangganRepo,
+		perusahaanRepo: perusahaanRepo,
+		ppRepo:         ppRepo,
+		loginAttempt:   loginAttempt,
 	}
 }
 
@@ -42,8 +48,20 @@ func (s *AuthService) Login(email, password string) (map[string]any, error) {
 		return nil, exception.NewBusinessException("Email atau password salah")
 	}
 
-	resp := s.toPelangganResponse(pelanggan)
-	accessToken, err := util.GenerateToken(email, rolePelanggan, pelanggan.ID, pelanggan.PerusahaanID, nil)
+	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	var perusahaanID *uint64
+	var perusahaan *model.Perusahaan
+	if pp != nil {
+		perusahaanID = &pp.PerusahaanID
+		perusahaan = pp.Perusahaan
+	}
+
+	resp := s.toPelangganResponse(pelanggan, perusahaan)
+	accessToken, err := util.GenerateToken(email, rolePelanggan, pelanggan.ID, perusahaanID, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -72,6 +90,14 @@ func (s *AuthService) Register(req authdto.RegisterRequest) (*authdto.UserRespon
 		return nil, exception.NewBusinessException("Email sudah terdaftar")
 	}
 
+	perusahaan, err := s.perusahaanRepo.FindByKodeLangganan(req.KodeLangganan)
+	if err != nil {
+		return nil, err
+	}
+	if perusahaan == nil {
+		return nil, exception.NewBusinessException("Kode langganan tidak ditemukan")
+	}
+
 	hashed, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err
@@ -98,7 +124,15 @@ func (s *AuthService) Register(req authdto.RegisterRequest) (*authdto.UserRespon
 		return nil, err
 	}
 
-	resp := s.toPelangganResponse(pelanggan)
+	pp := &model.PelangganPerusahaan{
+		PelangganID:  pelanggan.ID,
+		PerusahaanID: perusahaan.ID,
+	}
+	if err := s.ppRepo.Create(pp); err != nil {
+		return nil, err
+	}
+
+	resp := s.toPelangganResponse(pelanggan, perusahaan)
 	return &resp, nil
 }
 
@@ -110,7 +144,17 @@ func (s *AuthService) GetProfile(email string) (*authdto.UserResponse, error) {
 	if pelanggan == nil {
 		return nil, exception.NewResourceNotFoundException("Pelanggan tidak ditemukan")
 	}
-	resp := s.toPelangganResponse(pelanggan)
+
+	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
+	if err != nil {
+		return nil, err
+	}
+	var perusahaan *model.Perusahaan
+	if pp != nil {
+		perusahaan = pp.Perusahaan
+	}
+
+	resp := s.toPelangganResponse(pelanggan, perusahaan)
 	return &resp, nil
 }
 
@@ -159,7 +203,16 @@ func (s *AuthService) UpdateProfile(email string, req authdto.UpdateProfileReque
 		return nil, err
 	}
 
-	resp := s.toPelangganResponse(pelanggan)
+	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
+	if err != nil {
+		return nil, err
+	}
+	var perusahaan *model.Perusahaan
+	if pp != nil {
+		perusahaan = pp.Perusahaan
+	}
+
+	resp := s.toPelangganResponse(pelanggan, perusahaan)
 	return &resp, nil
 }
 
@@ -188,7 +241,16 @@ func (s *AuthService) RefreshToken(refreshToken string) (map[string]any, error) 
 		return nil, exception.NewResourceNotFoundException("Pelanggan tidak ditemukan untuk email: " + email)
 	}
 
-	accessToken, err := util.GenerateToken(email, rolePelanggan, pelanggan.ID, pelanggan.PerusahaanID, nil)
+	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
+	if err != nil {
+		return nil, err
+	}
+	var perusahaanID *uint64
+	if pp != nil {
+		perusahaanID = &pp.PerusahaanID
+	}
+
+	accessToken, err := util.GenerateToken(email, rolePelanggan, pelanggan.ID, perusahaanID, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +267,7 @@ func (s *AuthService) RefreshToken(refreshToken string) (map[string]any, error) 
 	}, nil
 }
 
-func (s *AuthService) toPelangganResponse(p *model.Pelanggan) authdto.UserResponse {
+func (s *AuthService) toPelangganResponse(p *model.Pelanggan, perusahaan *model.Perusahaan) authdto.UserResponse {
 	resp := authdto.UserResponse{
 		ID:           p.ID,
 		Email:        p.Email,
@@ -224,11 +286,11 @@ func (s *AuthService) toPelangganResponse(p *model.Pelanggan) authdto.UserRespon
 	}
 	emailVerified := p.EmailVerifiedAt != nil
 	resp.EmailVerified = &emailVerified
-	if p.Perusahaan != nil {
-		resp.NamaPerusahaan = p.Perusahaan.NamaPerusahaan
-		resp.StatusPlatform = p.Perusahaan.StatusPlatform
-		resp.PlatformExpiredAt = p.Perusahaan.PlatformExpiredAt
-		resp.PlatformGraceUntil = p.Perusahaan.PlatformGraceUntil
+	if perusahaan != nil {
+		resp.NamaPerusahaan = perusahaan.NamaPerusahaan
+		resp.StatusPlatform = perusahaan.StatusPlatform
+		resp.PlatformExpiredAt = perusahaan.PlatformExpiredAt
+		resp.PlatformGraceUntil = perusahaan.PlatformGraceUntil
 	}
 	return resp
 }

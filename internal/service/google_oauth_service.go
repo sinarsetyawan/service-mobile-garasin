@@ -15,10 +15,14 @@ import (
 
 type GoogleOAuthService struct {
 	pelangganRepo *repository.PelangganRepository
+	ppRepo        *repository.PelangganPerusahaanRepository
 }
 
-func NewGoogleOAuthService(pelangganRepo *repository.PelangganRepository) *GoogleOAuthService {
-	return &GoogleOAuthService{pelangganRepo: pelangganRepo}
+func NewGoogleOAuthService(
+	pelangganRepo *repository.PelangganRepository,
+	ppRepo *repository.PelangganPerusahaanRepository,
+) *GoogleOAuthService {
+	return &GoogleOAuthService{pelangganRepo: pelangganRepo, ppRepo: ppRepo}
 }
 
 func (s *GoogleOAuthService) AuthenticateWithGoogle(idTokenStr string) (*authdto.JwtResponse, error) {
@@ -64,7 +68,18 @@ func (s *GoogleOAuthService) AuthenticateWithGoogle(idTokenStr string) (*authdto
 		}
 	}
 
-	accessToken, err := util.GenerateToken(pelanggan.Email, rolePelanggan, pelanggan.ID, pelanggan.PerusahaanID, nil)
+	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
+	if err != nil {
+		return nil, err
+	}
+	var perusahaanID *uint64
+	var perusahaan *model.Perusahaan
+	if pp != nil {
+		perusahaanID = &pp.PerusahaanID
+		perusahaan = pp.Perusahaan
+	}
+
+	accessToken, err := util.GenerateToken(pelanggan.Email, rolePelanggan, pelanggan.ID, perusahaanID, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +93,7 @@ func (s *GoogleOAuthService) AuthenticateWithGoogle(idTokenStr string) (*authdto
 		RefreshToken: refreshToken,
 		TokenType:    "Bearer",
 		ExpiresIn:    86400,
-		User:         s.convertToUserResponse(pelanggan),
+		User:         s.convertToUserResponse(pelanggan, perusahaan),
 	}, nil
 }
 
@@ -104,7 +119,7 @@ func (s *GoogleOAuthService) createGooglePelanggan(email, name, picture, googleI
 	return pelanggan, nil
 }
 
-func (s *GoogleOAuthService) convertToUserResponse(p *model.Pelanggan) authdto.UserResponse {
+func (s *GoogleOAuthService) convertToUserResponse(p *model.Pelanggan, perusahaan *model.Perusahaan) authdto.UserResponse {
 	resp := authdto.UserResponse{
 		ID:          p.ID,
 		Email:       p.Email,
@@ -121,9 +136,9 @@ func (s *GoogleOAuthService) convertToUserResponse(p *model.Pelanggan) authdto.U
 	}
 	emailVerified := p.EmailVerifiedAt != nil
 	resp.EmailVerified = &emailVerified
-	if p.Perusahaan != nil {
-		resp.NamaPerusahaan = p.Perusahaan.NamaPerusahaan
-		resp.StatusPlatform = p.Perusahaan.StatusPlatform
+	if perusahaan != nil {
+		resp.NamaPerusahaan = perusahaan.NamaPerusahaan
+		resp.StatusPlatform = perusahaan.StatusPlatform
 	}
 	return resp
 }
