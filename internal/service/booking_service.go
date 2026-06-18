@@ -221,6 +221,9 @@ func mapBookingToResponse(b *model.BookingService, cabang *model.Cabang) booking
 		resp.NamaCabang = cabang.NamaCabang
 		resp.AlamatCabang = cabang.Alamat
 		resp.TeleponCabang = cabang.Telepon
+		if cabang.Perusahaan != nil {
+			resp.NamaPerusahaan = cabang.Perusahaan.NamaPerusahaan
+		}
 	}
 	return resp
 }

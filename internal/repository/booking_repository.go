@@ -43,7 +43,7 @@ func (r *BookingRepository) FindByIDAndPelanggan(id, pelangganID uint64) (*model
 // related cabang preloaded.
 func (r *BookingRepository) ListByPelanggan(pelangganID uint64) ([]model.BookingService, error) {
 	var list []model.BookingService
-	err := r.db.Preload("Cabang").
+	err := r.db.Preload("Cabang.Perusahaan").
 		Where("pelanggan_id = ?", pelangganID).
 		Order("tanggal_booking DESC").
 		Find(&list).Error

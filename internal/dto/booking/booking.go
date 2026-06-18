@@ -15,6 +15,7 @@ type BookingResponse struct {
 	ID             uint64    `json:"id"`
 	CabangID       uint64    `json:"cabangId"`
 	NamaCabang     string    `json:"namaCabang"`
+	NamaPerusahaan string    `json:"namaPerusahaan"`
 	AlamatCabang   string    `json:"alamatCabang"`
 	TeleponCabang  string    `json:"teleponCabang"`
 	TanggalBooking time.Time `json:"tanggalBooking"`
