@@ -24,6 +24,7 @@ import (
 // @description                Masukkan token dengan format: Bearer <access_token>
 func main() {
 	config.Load()
+	config.InitLogger()
 	config.ConnectDatabase()
 
 	app := fiber.New(fiber.Config{

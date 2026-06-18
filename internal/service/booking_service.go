@@ -35,13 +35,27 @@ func NewBookingService(
 }
 
 // resolve maps a logged-in email to its pelanggan id and active perusahaan id.
-func (s *BookingService) resolve(email string) (pelangganID uint64, perusahaanID uint64, err error) {
+// When selectedPerusahaanID is provided (a tenant was actively selected), it
+// resolves to that tenant after validating membership; otherwise it falls back
+// to the customer's first active membership (single-tenant customers).
+func (s *BookingService) resolve(email string, selectedPerusahaanID *uint64) (pelangganID uint64, perusahaanID uint64, err error) {
 	pelanggan, err := s.pelangganRepo.FindByEmail(email)
 	if err != nil {
 		return 0, 0, err
 	}
 	if pelanggan == nil {
 		return 0, 0, exception.NewResourceNotFoundException("Pelanggan tidak ditemukan")
+	}
+
+	if selectedPerusahaanID != nil {
+		pp, err := s.ppRepo.FindByPelangganAndPerusahaan(pelanggan.ID, *selectedPerusahaanID)
+		if err != nil {
+			return 0, 0, err
+		}
+		if pp == nil {
+			return 0, 0, exception.NewBusinessException("Pelanggan tidak terhubung dengan tenant yang dipilih")
+		}
+		return pelanggan.ID, pp.PerusahaanID, nil
 	}
 
 	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
@@ -55,8 +69,8 @@ func (s *BookingService) resolve(email string) (pelangganID uint64, perusahaanID
 }
 
 // ListBengkel returns the cabang of the customer's perusahaan.
-func (s *BookingService) ListBengkel(email string) ([]bookingdto.BengkelResponse, error) {
-	_, perusahaanID, err := s.resolve(email)
+func (s *BookingService) ListBengkel(email string, selectedPerusahaanID *uint64) ([]bookingdto.BengkelResponse, error) {
+	_, perusahaanID, err := s.resolve(email, selectedPerusahaanID)
 	if err != nil {
 		return nil, err
 	}
@@ -80,8 +94,8 @@ func (s *BookingService) ListBengkel(email string) ([]bookingdto.BengkelResponse
 }
 
 // CreateBooking creates an ONLINE booking after double-booking and quota checks.
-func (s *BookingService) CreateBooking(email string, req bookingdto.CreateBookingRequest) (*bookingdto.BookingResponse, error) {
-	pelangganID, perusahaanID, err := s.resolve(email)
+func (s *BookingService) CreateBooking(email string, selectedPerusahaanID *uint64, req bookingdto.CreateBookingRequest) (*bookingdto.BookingResponse, error) {
+	pelangganID, perusahaanID, err := s.resolve(email, selectedPerusahaanID)
 	if err != nil {
 		return nil, err
 	}
@@ -152,8 +166,8 @@ func (s *BookingService) CreateBooking(email string, req bookingdto.CreateBookin
 }
 
 // ListBookings returns all bookings for the customer.
-func (s *BookingService) ListBookings(email string) ([]bookingdto.BookingResponse, error) {
-	pelangganID, _, err := s.resolve(email)
+func (s *BookingService) ListBookings(email string, selectedPerusahaanID *uint64) ([]bookingdto.BookingResponse, error) {
+	pelangganID, _, err := s.resolve(email, selectedPerusahaanID)
 	if err != nil {
 		return nil, err
 	}
@@ -171,8 +185,8 @@ func (s *BookingService) ListBookings(email string) ([]bookingdto.BookingRespons
 }
 
 // CancelBooking sets an active booking to CANCEL.
-func (s *BookingService) CancelBooking(email string, id uint64) error {
-	pelangganID, _, err := s.resolve(email)
+func (s *BookingService) CancelBooking(email string, selectedPerusahaanID *uint64, id uint64) error {
+	pelangganID, _, err := s.resolve(email, selectedPerusahaanID)
 	if err != nil {
 		return err
 	}

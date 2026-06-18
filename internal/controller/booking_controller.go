@@ -36,7 +36,7 @@ func (h *BookingController) ListBengkel(c *fiber.Ctx) error {
 			JSON(response.Error("Gagal mengambil bengkel", "User tidak terautentikasi"))
 	}
 
-	resp, err := h.bookingService.ListBengkel(email)
+	resp, err := h.bookingService.ListBengkel(email, util.GetCurrentPerusahaanID(c))
 	if err != nil {
 		return err
 	}
@@ -60,7 +60,7 @@ func (h *BookingController) ListBookings(c *fiber.Ctx) error {
 			JSON(response.Error("Gagal mengambil booking", "User tidak terautentikasi"))
 	}
 
-	resp, err := h.bookingService.ListBookings(email)
+	resp, err := h.bookingService.ListBookings(email, util.GetCurrentPerusahaanID(c))
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ func (h *BookingController) CreateBooking(c *fiber.Ctx) error {
 	}
 
 	log.Printf("[booking] create request: cabang=%d tanggal=%s", req.CabangID, req.TanggalBooking)
-	resp, err := h.bookingService.CreateBooking(email, req)
+	resp, err := h.bookingService.CreateBooking(email, util.GetCurrentPerusahaanID(c), req)
 	if err != nil {
 		return err
 	}
@@ -127,7 +127,7 @@ func (h *BookingController) CancelBooking(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(response.Error("ID tidak valid", err.Error()))
 	}
 
-	if err := h.bookingService.CancelBooking(email, id); err != nil {
+	if err := h.bookingService.CancelBooking(email, util.GetCurrentPerusahaanID(c), id); err != nil {
 		return err
 	}
 	return c.JSON(response.SuccessNoData("Berhasil membatalkan booking"))

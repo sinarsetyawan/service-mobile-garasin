@@ -11,6 +11,9 @@ import (
 )
 
 func Setup(app *fiber.App) {
+	// Log every request/response (must be the first middleware so it wraps all).
+	app.Use(middleware.RequestLogger())
+
 	app.Get("/swagger/*", swagger.HandlerDefault)
 
 	pelangganRepo := repository.NewPelangganRepository()
