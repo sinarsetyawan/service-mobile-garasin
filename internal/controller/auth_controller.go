@@ -3,11 +3,12 @@ package controller
 import (
 	"log"
 
-	"github.com/gofiber/fiber/v2"
 	"mitra-bengkel/internal/dto/auth"
 	"mitra-bengkel/internal/dto/response"
 	"mitra-bengkel/internal/service"
 	"mitra-bengkel/internal/util"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 type AuthController struct {
@@ -74,6 +75,41 @@ func (h *AuthController) Register(c *fiber.Ctx) error {
 		return err
 	}
 	return c.Status(fiber.StatusCreated).JSON(response.Success("Registrasi berhasil", resp))
+}
+
+// SelectPerusahaan godoc
+//
+//	@Summary		Pilih perusahaan aktif
+//	@Description	Memilih perusahaan aktif bagi pelanggan dengan banyak membership; menerbitkan ulang token dengan perusahaan terpilih
+//	@Tags			Auth
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			request	body		auth.SelectPerusahaanRequest	true	"Perusahaan yang dipilih"
+//	@Success		200		{object}	response.SwaggerJwtResponse
+//	@Failure		400		{object}	response.SwaggerErrorResponse
+//	@Failure		401		{object}	response.SwaggerErrorResponse
+//	@Router			/api/auth/select-perusahaan [post]
+func (h *AuthController) SelectPerusahaan(c *fiber.Ctx) error {
+	email := util.GetCurrentUserEmail(c)
+	if email == "" {
+		return c.Status(fiber.StatusUnauthorized).
+			JSON(response.Error("Gagal memilih perusahaan", "User tidak terautentikasi"))
+	}
+
+	var req auth.SelectPerusahaanRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
+	}
+	if err := util.ValidateStruct(req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Validasi gagal", err.Error()))
+	}
+
+	resp, err := h.authService.SelectPerusahaan(email, req.PerusahaanID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Perusahaan aktif berhasil dipilih", resp))
 }
 
 // GoogleAuth godoc

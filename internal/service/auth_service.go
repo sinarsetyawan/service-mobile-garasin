@@ -3,12 +3,13 @@ package service
 import (
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
 	authdto "mitra-bengkel/internal/dto/auth"
 	"mitra-bengkel/internal/exception"
 	"mitra-bengkel/internal/model"
 	"mitra-bengkel/internal/repository"
 	"mitra-bengkel/internal/util"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 const rolePelanggan = "pelanggan"
@@ -48,19 +49,22 @@ func (s *AuthService) Login(email, password string) (map[string]any, error) {
 		return nil, exception.NewBusinessException("Email atau password salah")
 	}
 
-	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
+	pps, err := s.ppRepo.FindAllByPelangganID(pelanggan.ID)
 	if err != nil {
 		return nil, err
 	}
 
+	// Bila hanya 1 membership, jadikan perusahaan aktif langsung. Bila >1, token
+	// terbit tanpa perusahaan_id; client wajib memanggil /select-perusahaan dulu.
 	var perusahaanID *uint64
 	var perusahaan *model.Perusahaan
-	if pp != nil {
-		perusahaanID = &pp.PerusahaanID
-		perusahaan = pp.Perusahaan
+	if len(pps) == 1 {
+		perusahaanID = &pps[0].PerusahaanID
+		perusahaan = pps[0].Perusahaan
 	}
 
 	resp := s.toPelangganResponse(pelanggan, perusahaan)
+	resp.Memberships = toMemberships(pps)
 	accessToken, err := util.GenerateToken(email, rolePelanggan, pelanggan.ID, perusahaanID, nil)
 	if err != nil {
 		return nil, err
@@ -73,11 +77,12 @@ func (s *AuthService) Login(email, password string) (map[string]any, error) {
 	s.loginAttempt.LoginSucceeded(email)
 
 	return map[string]any{
-		"access_token":  accessToken,
-		"refresh_token": refreshToken,
-		"token_type":    "Bearer",
-		"expires_in":    3600,
-		"data":          resp,
+		"access_token":              accessToken,
+		"refresh_token":             refreshToken,
+		"token_type":                "Bearer",
+		"expires_in":                3600,
+		"requires_tenant_selection": len(pps) > 1,
+		"data":                      resp,
 	}, nil
 }
 
@@ -145,17 +150,57 @@ func (s *AuthService) GetProfile(email string) (*authdto.UserResponse, error) {
 		return nil, exception.NewResourceNotFoundException("Pelanggan tidak ditemukan")
 	}
 
-	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
+	pps, err := s.ppRepo.FindAllByPelangganID(pelanggan.ID)
 	if err != nil {
 		return nil, err
 	}
 	var perusahaan *model.Perusahaan
-	if pp != nil {
-		perusahaan = pp.Perusahaan
+	if len(pps) == 1 {
+		perusahaan = pps[0].Perusahaan
 	}
 
 	resp := s.toPelangganResponse(pelanggan, perusahaan)
+	resp.Memberships = toMemberships(pps)
 	return &resp, nil
+}
+
+// SelectPerusahaan menerbitkan ulang token dengan perusahaan_id terpilih, setelah
+// memastikan pelanggan memang anggota aktif perusahaan tersebut.
+func (s *AuthService) SelectPerusahaan(email string, perusahaanID uint64) (map[string]any, error) {
+	pelanggan, err := s.pelangganRepo.FindByEmail(email)
+	if err != nil {
+		return nil, err
+	}
+	if pelanggan == nil {
+		return nil, exception.NewResourceNotFoundException("Pelanggan tidak ditemukan")
+	}
+
+	pp, err := s.ppRepo.FindByPelangganAndPerusahaan(pelanggan.ID, perusahaanID)
+	if err != nil {
+		return nil, err
+	}
+	if pp == nil {
+		return nil, exception.NewBusinessException("Anda bukan anggota perusahaan ini")
+	}
+
+	resp := s.toPelangganResponse(pelanggan, pp.Perusahaan)
+	accessToken, err := util.GenerateToken(email, rolePelanggan, pelanggan.ID, &perusahaanID, nil)
+	if err != nil {
+		return nil, err
+	}
+	refreshToken, err := util.GenerateRefreshToken(email, pelanggan.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{
+		"access_token":              accessToken,
+		"refresh_token":             refreshToken,
+		"token_type":                "Bearer",
+		"expires_in":                3600,
+		"requires_tenant_selection": false,
+		"data":                      resp,
+	}, nil
 }
 
 func (s *AuthService) UpdateProfile(email string, req authdto.UpdateProfileRequest) (*authdto.UserResponse, error) {
@@ -241,13 +286,13 @@ func (s *AuthService) RefreshToken(refreshToken string) (map[string]any, error) 
 		return nil, exception.NewResourceNotFoundException("Pelanggan tidak ditemukan untuk email: " + email)
 	}
 
-	pp, err := s.ppRepo.FindFirstByPelangganID(pelanggan.ID)
+	pps, err := s.ppRepo.FindAllByPelangganID(pelanggan.ID)
 	if err != nil {
 		return nil, err
 	}
 	var perusahaanID *uint64
-	if pp != nil {
-		perusahaanID = &pp.PerusahaanID
+	if len(pps) == 1 {
+		perusahaanID = &pps[0].PerusahaanID
 	}
 
 	accessToken, err := util.GenerateToken(email, rolePelanggan, pelanggan.ID, perusahaanID, nil)
@@ -293,6 +338,25 @@ func (s *AuthService) toPelangganResponse(p *model.Pelanggan, perusahaan *model.
 		resp.PlatformGraceUntil = perusahaan.PlatformGraceUntil
 	}
 	return resp
+}
+
+// toMemberships membangun daftar perusahaan yang diikuti pelanggan dari relasi
+// pelanggan_perusahaan. Baris tanpa Perusahaan terpreload dilewati.
+func toMemberships(pps []model.PelangganPerusahaan) []authdto.MembershipResponse {
+	memberships := make([]authdto.MembershipResponse, 0, len(pps))
+	for i := range pps {
+		p := pps[i].Perusahaan
+		if p == nil {
+			continue
+		}
+		memberships = append(memberships, authdto.MembershipResponse{
+			PerusahaanID:   p.ID,
+			NamaPerusahaan: p.NamaPerusahaan,
+			StatusPlatform: p.StatusPlatform,
+			Logo:           p.Logo,
+		})
+	}
+	return memberships
 }
 
 // parseDate mengubah string "YYYY-MM-DD" menjadi *time.Time. Mengembalikan nil bila kosong/invalid.

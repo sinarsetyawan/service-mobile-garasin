@@ -1,0 +1,14 @@
+package antrian
+
+type AntrianResponse struct {
+	ID            uint64 `json:"id"`
+	NomorAntrian  string `json:"nomorAntrian"`
+	TenantNama    string `json:"tenantNama"`
+	StatusAntrian string `json:"statusAntrian"`
+	Posisi        int    `json:"posisi"`
+	EstimasiMenit int    `json:"estimasiMenit"`
+}
+
+type CreateAntrianRequest struct {
+	CabangID uint64 `json:"cabangId" validate:"required"`
+}

@@ -35,3 +35,33 @@ func (r *PelangganPerusahaanRepository) FindFirstByPelangganID(pelangganID uint6
 	}
 	return &pp, nil
 }
+
+// FindAllByPelangganID returns all active memberships for a pelanggan,
+// each with Perusahaan preloaded, ordered by ID ascending.
+func (r *PelangganPerusahaanRepository) FindAllByPelangganID(pelangganID uint64) ([]model.PelangganPerusahaan, error) {
+	var pps []model.PelangganPerusahaan
+	err := r.db.Preload("Perusahaan").
+		Where("pelanggan_id = ? AND status = '1'", pelangganID).
+		Order("id ASC").
+		Find(&pps).Error
+	if err != nil {
+		return nil, err
+	}
+	return pps, nil
+}
+
+// FindByPelangganAndPerusahaan returns the active membership linking a pelanggan
+// to a specific perusahaan, with Perusahaan preloaded. Returns (nil, nil) if none.
+func (r *PelangganPerusahaanRepository) FindByPelangganAndPerusahaan(pelangganID, perusahaanID uint64) (*model.PelangganPerusahaan, error) {
+	var pp model.PelangganPerusahaan
+	err := r.db.Preload("Perusahaan").
+		Where("pelanggan_id = ? AND perusahaan_id = ? AND status = '1'", pelangganID, perusahaanID).
+		First(&pp).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &pp, nil
+}

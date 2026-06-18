@@ -2,92 +2,68 @@ package controller
 
 import (
 	"log"
-	"strconv"
 
 	"github.com/gofiber/fiber/v2"
-	bookingdto "mitra-bengkel/internal/dto/booking"
+	antrianDto "mitra-bengkel/internal/dto/antrian"
 	"mitra-bengkel/internal/dto/response"
 	"mitra-bengkel/internal/service"
 	"mitra-bengkel/internal/util"
 )
 
-type BookingController struct {
-	bookingService *service.BookingService
+type AntrianController struct {
+	antrianService *service.AntrianService
 }
 
-func NewBookingController(bookingService *service.BookingService) *BookingController {
-	return &BookingController{bookingService: bookingService}
+func NewAntrianController(antrianService *service.AntrianService) *AntrianController {
+	return &AntrianController{antrianService: antrianService}
 }
 
-// ListBengkel godoc
+// GetCurrentAntrian godoc
 //
-//	@Summary		Daftar bengkel
-//	@Description	Mengambil daftar bengkel (cabang) milik perusahaan pelanggan
-//	@Tags			Booking
+//	@Summary		Antrian aktif saya
+//	@Description	Mengambil antrian aktif milik pelanggan yang sedang login beserta posisi dan estimasi waktu tunggu
+//	@Tags			Antrian
 //	@Produce		json
 //	@Security		BearerAuth
 //	@Success		200	{object}	response.SwaggerMessageResponse
 //	@Failure		401	{object}	response.SwaggerErrorResponse
-//	@Router			/api/booking/bengkel [get]
-func (h *BookingController) ListBengkel(c *fiber.Ctx) error {
+//	@Failure		404	{object}	response.SwaggerErrorResponse
+//	@Router			/api/antrian/current [get]
+func (h *AntrianController) GetCurrentAntrian(c *fiber.Ctx) error {
 	email := util.GetCurrentUserEmail(c)
 	if email == "" {
 		return c.Status(fiber.StatusUnauthorized).
-			JSON(response.Error("Gagal mengambil bengkel", "User tidak terautentikasi"))
+			JSON(response.Error("Gagal mengambil antrian", "User tidak terautentikasi"))
 	}
 
-	resp, err := h.bookingService.ListBengkel(email)
+	resp, err := h.antrianService.GetCurrentAntrian(email)
 	if err != nil {
 		return err
 	}
-	return c.JSON(response.Success("Berhasil mengambil daftar bengkel", resp))
+	return c.JSON(response.Success("Berhasil mengambil antrian", resp))
 }
 
-// ListBookings godoc
+// CreateAntrian godoc
 //
-//	@Summary		Daftar booking saya
-//	@Description	Mengambil semua booking milik pelanggan yang sedang login
-//	@Tags			Booking
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Success		200	{object}	response.SwaggerMessageResponse
-//	@Failure		401	{object}	response.SwaggerErrorResponse
-//	@Router			/api/booking [get]
-func (h *BookingController) ListBookings(c *fiber.Ctx) error {
-	email := util.GetCurrentUserEmail(c)
-	if email == "" {
-		return c.Status(fiber.StatusUnauthorized).
-			JSON(response.Error("Gagal mengambil booking", "User tidak terautentikasi"))
-	}
-
-	resp, err := h.bookingService.ListBookings(email)
-	if err != nil {
-		return err
-	}
-	return c.JSON(response.Success("Berhasil mengambil daftar booking", resp))
-}
-
-// CreateBooking godoc
-//
-//	@Summary		Buat booking baru
-//	@Description	Membuat booking service baru pada bengkel dan tanggal yang dipilih
-//	@Tags			Booking
+//	@Summary		Daftar antrian baru
+//	@Description	Mendaftarkan antrian baru untuk pelanggan yang sedang login. Nomor antrian di-generate otomatis per hari per bengkel.
+//	@Tags			Antrian
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			request	body		booking.CreateBookingRequest	true	"Data booking"
+//	@Param			request	body		antrian.CreateAntrianRequest	true	"Data antrian"
 //	@Success		201		{object}	response.SwaggerMessageResponse
 //	@Failure		400		{object}	response.SwaggerErrorResponse
 //	@Failure		401		{object}	response.SwaggerErrorResponse
-//	@Router			/api/booking [post]
-func (h *BookingController) CreateBooking(c *fiber.Ctx) error {
+//	@Router			/api/antrian [post]
+func (h *AntrianController) CreateAntrian(c *fiber.Ctx) error {
 	email := util.GetCurrentUserEmail(c)
 	if email == "" {
 		return c.Status(fiber.StatusUnauthorized).
-			JSON(response.Error("Gagal membuat booking", "User tidak terautentikasi"))
+			JSON(response.Error("Gagal membuat antrian", "User tidak terautentikasi"))
 	}
 
-	var req bookingdto.CreateBookingRequest
+	var req antrianDto.CreateAntrianRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
 	}
@@ -95,40 +71,10 @@ func (h *BookingController) CreateBooking(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Validasi gagal", err.Error()))
 	}
 
-	log.Printf("[booking] create request: cabang=%d tanggal=%s", req.CabangID, req.TanggalBooking)
-	resp, err := h.bookingService.CreateBooking(email, req)
+	log.Printf("[antrian] create request: cabang=%d", req.CabangID)
+	resp, err := h.antrianService.CreateAntrian(email, req)
 	if err != nil {
 		return err
 	}
-	return c.Status(fiber.StatusCreated).JSON(response.Success("Berhasil membuat booking", resp))
-}
-
-// CancelBooking godoc
-//
-//	@Summary		Batalkan booking
-//	@Description	Membatalkan booking milik pelanggan yang sedang login
-//	@Tags			Booking
-//	@Produce		json
-//	@Security		BearerAuth
-//	@Param			id	path		int	true	"ID Booking"
-//	@Success		200	{object}	response.SwaggerMessageResponse
-//	@Failure		400	{object}	response.SwaggerErrorResponse
-//	@Failure		401	{object}	response.SwaggerErrorResponse
-//	@Router			/api/booking/{id}/cancel [post]
-func (h *BookingController) CancelBooking(c *fiber.Ctx) error {
-	email := util.GetCurrentUserEmail(c)
-	if email == "" {
-		return c.Status(fiber.StatusUnauthorized).
-			JSON(response.Error("Gagal membatalkan booking", "User tidak terautentikasi"))
-	}
-
-	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(response.Error("ID tidak valid", err.Error()))
-	}
-
-	if err := h.bookingService.CancelBooking(email, id); err != nil {
-		return err
-	}
-	return c.JSON(response.SuccessNoData("Berhasil membatalkan booking"))
+	return c.Status(fiber.StatusCreated).JSON(response.Success("Berhasil mendaftar antrian", resp))
 }
