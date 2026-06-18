@@ -46,10 +46,13 @@ func (h *BookingController) ListBengkel(c *fiber.Ctx) error {
 // ListBookings godoc
 //
 //	@Summary		Daftar booking saya
-//	@Description	Mengambil semua booking milik pelanggan yang sedang login
+//	@Description	Mengambil booking milik pelanggan yang sedang login (paginasi per grup status)
 //	@Tags			Booking
 //	@Produce		json
 //	@Security		BearerAuth
+//	@Param			status	query		string	false	"Grup status: active (default) atau history"
+//	@Param			page	query		int		false	"Nomor halaman (default 1)"
+//	@Param			limit	query		int		false	"Jumlah per halaman (default 10, maks 50)"
 //	@Success		200	{object}	response.SwaggerMessageResponse
 //	@Failure		401	{object}	response.SwaggerErrorResponse
 //	@Router			/api/booking [get]
@@ -60,7 +63,21 @@ func (h *BookingController) ListBookings(c *fiber.Ctx) error {
 			JSON(response.Error("Gagal mengambil booking", "User tidak terautentikasi"))
 	}
 
-	resp, err := h.bookingService.ListBookings(email, util.GetCurrentPerusahaanID(c))
+	status := c.Query("status", "active")
+
+	page, err := strconv.Atoi(c.Query("page", "1"))
+	if err != nil || page < 1 {
+		page = 1
+	}
+	limit, err := strconv.Atoi(c.Query("limit", "10"))
+	if err != nil || limit < 1 {
+		limit = 10
+	}
+	if limit > 50 {
+		limit = 50
+	}
+
+	resp, err := h.bookingService.ListBookings(email, util.GetCurrentPerusahaanID(c), status, page, limit)
 	if err != nil {
 		return err
 	}

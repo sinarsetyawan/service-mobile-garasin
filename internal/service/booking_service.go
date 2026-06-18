@@ -165,23 +165,44 @@ func (s *BookingService) CreateBooking(email string, selectedPerusahaanID *uint6
 	return &resp, nil
 }
 
-// ListBookings returns all bookings for the customer.
-func (s *BookingService) ListBookings(email string, selectedPerusahaanID *uint64) ([]bookingdto.BookingResponse, error) {
+// Booking status groups used to filter the customer's list into the
+// Aktif (upcoming) and Riwayat (finished/cancelled) tabs.
+var (
+	activeBookingStatuses  = []string{model.BookingStatusBooked, model.BookingStatusCheckin}
+	historyBookingStatuses = []string{model.BookingStatusDone, model.BookingStatusCancel, model.BookingStatusNoShow}
+)
+
+// ListBookings returns a paginated page of the customer's bookings for the given
+// status group ("history" → finished/cancelled, anything else → active).
+func (s *BookingService) ListBookings(email string, selectedPerusahaanID *uint64, statusGroup string, page, limit int) (*bookingdto.BookingListResponse, error) {
 	pelangganID, _, err := s.resolve(email, selectedPerusahaanID)
 	if err != nil {
 		return nil, err
 	}
 
-	list, err := s.bookingRepo.ListByPelanggan(pelangganID)
+	statuses := activeBookingStatuses
+	if statusGroup == "history" {
+		statuses = historyBookingStatuses
+	}
+
+	offset := (page - 1) * limit
+	list, total, err := s.bookingRepo.ListByPelangganPaged(pelangganID, statuses, limit, offset)
 	if err != nil {
 		return nil, err
 	}
 
-	resp := make([]bookingdto.BookingResponse, 0, len(list))
+	items := make([]bookingdto.BookingResponse, 0, len(list))
 	for i := range list {
-		resp = append(resp, mapBookingToResponse(&list[i], list[i].Cabang))
+		items = append(items, mapBookingToResponse(&list[i], list[i].Cabang))
 	}
-	return resp, nil
+
+	return &bookingdto.BookingListResponse{
+		Items:   items,
+		Page:    page,
+		Limit:   limit,
+		Total:   total,
+		HasMore: int64(offset+len(items)) < total,
+	}, nil
 }
 
 // CancelBooking sets an active booking to CANCEL.
@@ -218,6 +239,7 @@ func mapBookingToResponse(b *model.BookingService, cabang *model.Cabang) booking
 		CreatedAt:      b.CreatedAt,
 	}
 	if cabang != nil {
+		resp.KodeCabang = cabang.KodeCabang
 		resp.NamaCabang = cabang.NamaCabang
 		resp.AlamatCabang = cabang.Alamat
 		resp.TeleponCabang = cabang.Telepon

@@ -39,15 +39,25 @@ func (r *BookingRepository) FindByIDAndPelanggan(id, pelangganID uint64) (*model
 	return &b, nil
 }
 
-// ListByPelanggan returns all bookings for a pelanggan, newest first, with the
-// related cabang preloaded.
-func (r *BookingRepository) ListByPelanggan(pelangganID uint64) ([]model.BookingService, error) {
+// ListByPelangganPaged returns a page of bookings for a pelanggan filtered by
+// the given status set, newest first, with the related cabang preloaded. It
+// also returns the total count matching the filter (for hasMore computation).
+func (r *BookingRepository) ListByPelangganPaged(pelangganID uint64, statuses []string, limit, offset int) ([]model.BookingService, int64, error) {
+	var total int64
+	if err := r.db.Model(&model.BookingService{}).
+		Where("pelanggan_id = ? AND status_booking IN ?", pelangganID, statuses).
+		Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
 	var list []model.BookingService
 	err := r.db.Preload("Cabang.Perusahaan").
-		Where("pelanggan_id = ?", pelangganID).
+		Where("pelanggan_id = ? AND status_booking IN ?", pelangganID, statuses).
 		Order("tanggal_booking DESC").
+		Limit(limit).
+		Offset(offset).
 		Find(&list).Error
-	return list, err
+	return list, total, err
 }
 
 // ExistsActiveByPelangganAndCabang reports whether the pelanggan still has an

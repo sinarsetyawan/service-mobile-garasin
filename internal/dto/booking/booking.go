@@ -14,6 +14,7 @@ type CreateBookingRequest struct {
 type BookingResponse struct {
 	ID             uint64    `json:"id"`
 	CabangID       uint64    `json:"cabangId"`
+	KodeCabang     string    `json:"kodeCabang"`
 	NamaCabang     string    `json:"namaCabang"`
 	NamaPerusahaan string    `json:"namaPerusahaan"`
 	AlamatCabang   string    `json:"alamatCabang"`
@@ -23,6 +24,15 @@ type BookingResponse struct {
 	ChannelBooking string    `json:"channelBooking"`
 	NomorAntrian   *string   `json:"nomorAntrian,omitempty"`
 	CreatedAt      time.Time `json:"createdAt"`
+}
+
+// BookingListResponse is a paginated page of bookings for a single status group.
+type BookingListResponse struct {
+	Items   []BookingResponse `json:"items"`
+	Page    int               `json:"page"`
+	Limit   int               `json:"limit"`
+	Total   int64             `json:"total"`
+	HasMore bool              `json:"hasMore"`
 }
 
 // BengkelResponse is a cabang entry for the bengkel picker.
