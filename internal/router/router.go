@@ -23,16 +23,19 @@ func Setup(app *fiber.App) {
 	bookingRepo := repository.NewBookingRepository()
 	kuotaRepo := repository.NewKuotaAntrianRepository()
 	antrianRepo := repository.NewAntrianRepository()
+	transaksiRepo := repository.NewTransaksiRepository()
 
 	loginAttemptService := service.NewLoginAttemptService()
 	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService)
 	googleService := service.NewGoogleOAuthService(pelangganRepo, ppRepo)
 	bookingService := service.NewBookingService(bookingRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo)
 	antrianService := service.NewAntrianService(antrianRepo, cabangRepo, pelangganRepo, ppRepo)
+	transaksiService := service.NewTransaksiService(transaksiRepo, pelangganRepo, ppRepo)
 
 	authController := controller.NewAuthController(authService, googleService)
 	bookingController := controller.NewBookingController(bookingService)
 	antrianController := controller.NewAntrianController(antrianService)
+	transaksiController := controller.NewTransaksiController(transaksiService)
 
 	app.Use(middleware.JwtAuth())
 
@@ -59,4 +62,8 @@ func Setup(app *fiber.App) {
 	antrianGroup.Get("/current", antrianController.GetCurrentAntrian)
 	antrianGroup.Get("/history", antrianController.GetAntrianHistory)
 	antrianGroup.Post("/", antrianController.CreateAntrian)
+
+	transaksiGroup := api.Group("/transaksi", middleware.JwtRequired())
+	transaksiGroup.Get("/", transaksiController.ListTransaksi)
+	transaksiGroup.Get("/:id", transaksiController.GetTransaksiByID)
 }
