@@ -7,6 +7,7 @@ type AntrianResponse struct {
 	StatusAntrian string `json:"statusAntrian"`
 	Posisi        int    `json:"posisi"`
 	EstimasiMenit int    `json:"estimasiMenit"`
+	Tanggal       string `json:"tanggal"`
 }
 
 type CreateAntrianRequest struct {

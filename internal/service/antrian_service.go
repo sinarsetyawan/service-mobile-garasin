@@ -10,6 +10,7 @@ import (
 )
 
 const estimasiPerAntrian = 30 // minutes per queue slot
+const historyLimit = 7        // max riwayat antrian, no pagination
 
 type AntrianService struct {
 	antrianRepo   *repository.AntrianRepository
@@ -80,6 +81,26 @@ func (s *AntrianService) GetCurrentAntrian(email string) (*antrianDto.AntrianRes
 	return mapAntrianToResponse(antrian, posisi), nil
 }
 
+// GetAntrianHistory returns the logged-in customer's finished antrian history,
+// newest-first and capped at historyLimit (no pagination).
+func (s *AntrianService) GetAntrianHistory(email string) ([]antrianDto.AntrianResponse, error) {
+	pelangganID, _, err := s.resolve(email)
+	if err != nil {
+		return nil, err
+	}
+
+	list, err := s.antrianRepo.FindHistoryByPelangganID(pelangganID, historyLimit)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := make([]antrianDto.AntrianResponse, 0, len(list))
+	for i := range list {
+		resp = append(resp, *mapAntrianToResponse(&list[i], 0))
+	}
+	return resp, nil
+}
+
 // CreateAntrian registers a new antrian (self check-in) for the logged-in customer.
 func (s *AntrianService) CreateAntrian(email string, req antrianDto.CreateAntrianRequest) (*antrianDto.AntrianResponse, error) {
 	pelangganID, perusahaanID, err := s.resolve(email)
@@ -146,5 +167,6 @@ func mapAntrianToResponse(a *model.Antrian, posisi int) *antrianDto.AntrianRespo
 		StatusAntrian: a.StatusAntrian,
 		Posisi:        posisi,
 		EstimasiMenit: posisi * estimasiPerAntrian,
+		Tanggal:       a.TanggalAntrian.Format(time.RFC3339),
 	}
 }

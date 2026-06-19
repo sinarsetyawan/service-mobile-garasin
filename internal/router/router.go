@@ -57,5 +57,6 @@ func Setup(app *fiber.App) {
 
 	antrianGroup := api.Group("/antrian", middleware.JwtRequired())
 	antrianGroup.Get("/current", antrianController.GetCurrentAntrian)
+	antrianGroup.Get("/history", antrianController.GetAntrianHistory)
 	antrianGroup.Post("/", antrianController.CreateAntrian)
 }

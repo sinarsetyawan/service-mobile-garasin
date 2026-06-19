@@ -26,6 +26,13 @@ var activeStatuses = []string{
 	model.AntrianStatusOnProgress,
 }
 
+// terminalStatuses are the finished antrian states shown in history.
+var terminalStatuses = []string{
+	model.AntrianStatusDone,
+	model.AntrianStatusSkipped,
+	model.AntrianStatusCancel,
+}
+
 func (r *AntrianRepository) Create(a *model.Antrian) error {
 	return r.db.Create(a).Error
 }
@@ -45,6 +52,18 @@ func (r *AntrianRepository) FindActiveByPelangganID(pelangganID uint64) (*model.
 		return nil, err
 	}
 	return &a, nil
+}
+
+// FindHistoryByPelangganID returns the latest terminal (finished) antrian for
+// the pelanggan, preloading Cabang, ordered newest-first and capped at limit.
+func (r *AntrianRepository) FindHistoryByPelangganID(pelangganID uint64, limit int) ([]model.Antrian, error) {
+	var list []model.Antrian
+	err := r.db.Preload("Cabang").
+		Where("pelanggan_id = ? AND status_antrian IN ?", pelangganID, terminalStatuses).
+		Order("created_at DESC").
+		Limit(limit).
+		Find(&list).Error
+	return list, err
 }
 
 func dayBounds(t time.Time) (time.Time, time.Time) {

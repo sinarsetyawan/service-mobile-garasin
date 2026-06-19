@@ -43,6 +43,30 @@ func (h *AntrianController) GetCurrentAntrian(c *fiber.Ctx) error {
 	return c.JSON(response.Success("Berhasil mengambil antrian", resp))
 }
 
+// GetAntrianHistory godoc
+//
+//	@Summary		Riwayat antrian saya
+//	@Description	Mengambil riwayat antrian (status selesai/dilewati/dibatalkan) milik pelanggan yang sedang login, maksimal 7 data terbaru tanpa paging
+//	@Tags			Antrian
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		200	{object}	response.SwaggerMessageResponse
+//	@Failure		401	{object}	response.SwaggerErrorResponse
+//	@Router			/api/antrian/history [get]
+func (h *AntrianController) GetAntrianHistory(c *fiber.Ctx) error {
+	email := util.GetCurrentUserEmail(c)
+	if email == "" {
+		return c.Status(fiber.StatusUnauthorized).
+			JSON(response.Error("Gagal mengambil riwayat antrian", "User tidak terautentikasi"))
+	}
+
+	resp, err := h.antrianService.GetAntrianHistory(email)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Berhasil mengambil riwayat antrian", resp))
+}
+
 // CreateAntrian godoc
 //
 //	@Summary		Daftar antrian baru
