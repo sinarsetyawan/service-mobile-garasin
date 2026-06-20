@@ -9,6 +9,13 @@ type CreateBookingRequest struct {
 	TanggalBooking string `json:"tanggalBooking" validate:"required"`
 }
 
+// CheckinBookingRequest is the payload for QR-based check-in. KodeCabang is the
+// cabang code encoded in the QR shown at the bengkel; the customer scans it and
+// the app sends it so the backend can verify the customer is at the right branch.
+type CheckinBookingRequest struct {
+	KodeCabang string `json:"kodeCabang" validate:"required"`
+}
+
 // BookingResponse mirrors the subset of the Spring BookingServiceResponse that
 // the app needs.
 type BookingResponse struct {

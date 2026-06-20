@@ -149,3 +149,45 @@ func (h *BookingController) CancelBooking(c *fiber.Ctx) error {
 	}
 	return c.JSON(response.SuccessNoData("Berhasil membatalkan booking"))
 }
+
+// CheckinBooking godoc
+//
+//	@Summary		Check-in booking via QR
+//	@Description	Check-in booking milik pelanggan dengan memindai QR code (kode cabang) yang ada di bengkel. Hanya berlaku pada tanggal booking. Saat check-in, antrian otomatis dibuat dan status booking diubah ke CHECKIN.
+//	@Tags			Booking
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		int								true	"ID Booking"
+//	@Param			request	body		booking.CheckinBookingRequest	true	"Kode cabang dari QR code"
+//	@Success		200		{object}	response.SwaggerMessageResponse
+//	@Failure		400		{object}	response.SwaggerErrorResponse
+//	@Failure		401		{object}	response.SwaggerErrorResponse
+//	@Failure		404		{object}	response.SwaggerErrorResponse
+//	@Router			/api/booking/{id}/checkin [post]
+func (h *BookingController) CheckinBooking(c *fiber.Ctx) error {
+	email := util.GetCurrentUserEmail(c)
+	if email == "" {
+		return c.Status(fiber.StatusUnauthorized).
+			JSON(response.Error("Gagal check-in booking", "User tidak terautentikasi"))
+	}
+
+	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("ID tidak valid", err.Error()))
+	}
+
+	var req bookingdto.CheckinBookingRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
+	}
+	if err := util.ValidateStruct(req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Validasi gagal", err.Error()))
+	}
+
+	resp, err := h.bookingService.CheckinBooking(email, util.GetCurrentPerusahaanID(c), id, req)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Berhasil check-in booking", resp))
+}

@@ -28,7 +28,7 @@ func Setup(app *fiber.App) {
 	loginAttemptService := service.NewLoginAttemptService()
 	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService)
 	googleService := service.NewGoogleOAuthService(pelangganRepo, ppRepo)
-	bookingService := service.NewBookingService(bookingRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo)
+	bookingService := service.NewBookingService(bookingRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo, antrianRepo)
 	antrianService := service.NewAntrianService(antrianRepo, cabangRepo, pelangganRepo, ppRepo)
 	transaksiService := service.NewTransaksiService(transaksiRepo, pelangganRepo, ppRepo)
 
@@ -57,6 +57,7 @@ func Setup(app *fiber.App) {
 	bookingGroup.Get("/", bookingController.ListBookings)
 	bookingGroup.Post("/", bookingController.CreateBooking)
 	bookingGroup.Post("/:id/cancel", bookingController.CancelBooking)
+	bookingGroup.Post("/:id/checkin", bookingController.CheckinBooking)
 
 	antrianGroup := api.Group("/antrian", middleware.JwtRequired())
 	antrianGroup.Get("/current", antrianController.GetCurrentAntrian)

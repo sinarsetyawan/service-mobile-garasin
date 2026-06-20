@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	bookingdto "mitra-bengkel/internal/dto/booking"
@@ -16,6 +17,7 @@ type BookingService struct {
 	cabangRepo    *repository.CabangRepository
 	pelangganRepo *repository.PelangganRepository
 	ppRepo        *repository.PelangganPerusahaanRepository
+	antrianRepo   *repository.AntrianRepository
 }
 
 func NewBookingService(
@@ -24,6 +26,7 @@ func NewBookingService(
 	cabangRepo *repository.CabangRepository,
 	pelangganRepo *repository.PelangganRepository,
 	ppRepo *repository.PelangganPerusahaanRepository,
+	antrianRepo *repository.AntrianRepository,
 ) *BookingService {
 	return &BookingService{
 		bookingRepo:   bookingRepo,
@@ -31,6 +34,7 @@ func NewBookingService(
 		cabangRepo:    cabangRepo,
 		pelangganRepo: pelangganRepo,
 		ppRepo:        ppRepo,
+		antrianRepo:   antrianRepo,
 	}
 }
 
@@ -227,6 +231,95 @@ func (s *BookingService) CancelBooking(email string, selectedPerusahaanID *uint6
 	booking.StatusBooking = model.BookingStatusCancel
 	booking.UpdatedBy = &pelangganID
 	return s.bookingRepo.Save(booking)
+}
+
+// CheckinBooking sets a BOOKED booking to CHECKIN after verifying it is the
+// booking date (hari-H) and that the scanned QR (cabang code) matches the
+// booking's cabang. waktu_mulai is left untouched — it is the service start
+// time-of-day, recorded later by the operator, not the check-in time.
+func (s *BookingService) CheckinBooking(email string, selectedPerusahaanID *uint64, id uint64, req bookingdto.CheckinBookingRequest) (*bookingdto.BookingResponse, error) {
+	pelangganID, perusahaanID, err := s.resolve(email, selectedPerusahaanID)
+	if err != nil {
+		return nil, err
+	}
+
+	booking, err := s.bookingRepo.FindByIDAndPelanggan(id, pelangganID)
+	if err != nil {
+		return nil, err
+	}
+	if booking == nil {
+		return nil, exception.NewResourceNotFoundException("Booking tidak ditemukan")
+	}
+
+	// Idempotent (mirror Spring): kalau sudah CHECKIN dan antriannya sudah dibuat,
+	// kembalikan data eksisting tanpa membuat antrian baru.
+	if booking.StatusBooking == model.BookingStatusCheckin && booking.AntrianID != nil {
+		cabang, err := s.cabangRepo.FindByIDAndPerusahaanID(booking.CabangID, perusahaanID)
+		if err != nil {
+			return nil, err
+		}
+		resp := mapBookingToResponse(booking, cabang)
+		return &resp, nil
+	}
+	if booking.StatusBooking != model.BookingStatusBooked {
+		return nil, exception.NewBusinessException("Booking ini tidak dapat di-check-in")
+	}
+
+	// Hari-H guard: tanggal booking harus hari ini (local time).
+	now := time.Now().In(time.Local)
+	startToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	bookingDay := booking.TanggalBooking.In(time.Local)
+	startBooking := time.Date(bookingDay.Year(), bookingDay.Month(), bookingDay.Day(), 0, 0, 0, 0, time.Local)
+	if !startBooking.Equal(startToday) {
+		return nil, exception.NewBusinessException("Check-in hanya bisa dilakukan pada tanggal booking")
+	}
+
+	// Validasi QR: kode cabang yang di-scan harus cocok dengan cabang booking.
+	cabang, err := s.cabangRepo.FindByIDAndPerusahaanID(booking.CabangID, perusahaanID)
+	if err != nil {
+		return nil, err
+	}
+	if cabang == nil {
+		return nil, exception.NewResourceNotFoundException("Bengkel tidak ditemukan")
+	}
+	if !strings.EqualFold(strings.TrimSpace(req.KodeCabang), cabang.KodeCabang) {
+		return nil, exception.NewBusinessException("QR code bengkel tidak sesuai dengan booking ini")
+	}
+
+	// Saat check-in, otomatis buatkan antrian untuk booking ini (mirror Spring
+	// checkinBooking → createAntrianForBooking): generate nomor antrian harian
+	// per cabang, status WAITING, lalu tautkan ke booking.
+	cabangID := booking.CabangID
+	nomorAntrian, err := s.antrianRepo.NextNomorAntrian(&perusahaanID, &cabangID, now)
+	if err != nil {
+		return nil, err
+	}
+	checkinAt := time.Now()
+	antrian := &model.Antrian{
+		PelangganID:      pelangganID,
+		NomorAntrian:     nomorAntrian,
+		StatusAntrian:    model.AntrianStatusWaiting,
+		TanggalAntrian:   now,
+		PerusahaanID:     &perusahaanID,
+		CabangID:         &cabangID,
+		BookingServiceID: &booking.ID,
+		CheckinAt:        &checkinAt,
+		CreatedBy:        &pelangganID,
+		UpdatedBy:        &pelangganID,
+	}
+	if err := s.antrianRepo.Create(antrian); err != nil {
+		return nil, err
+	}
+
+	booking.AntrianID = &antrian.ID
+	booking.StatusBooking = model.BookingStatusCheckin
+	booking.UpdatedBy = &pelangganID
+	if err := s.bookingRepo.Save(booking); err != nil {
+		return nil, err
+	}
+
+	resp := mapBookingToResponse(booking, cabang)
+	return &resp, nil
 }
 
 func mapBookingToResponse(b *model.BookingService, cabang *model.Cabang) bookingdto.BookingResponse {

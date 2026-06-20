@@ -25,8 +25,11 @@ type BookingService struct {
 	PelangganID    uint64     `gorm:"column:pelanggan_id" json:"pelanggan_id"`
 	TanggalBooking time.Time  `gorm:"column:tanggal_booking" json:"tanggal_booking"`
 	StatusBooking  string     `gorm:"column:status_booking" json:"status_booking"`
-	WaktuMulai     *time.Time `gorm:"column:waktu_mulai" json:"waktu_mulai,omitempty"`
-	WaktuSelesai   *time.Time `gorm:"column:waktu_selesai" json:"waktu_selesai,omitempty"`
+	// waktu_mulai/waktu_selesai are SQL `time(6)` (time-of-day) columns — Spring
+	// maps them as LocalTime. The pq/pgx driver returns them as strings (e.g.
+	// "14:30:00"), so they must be scanned into *string, not *time.Time.
+	WaktuMulai     *string    `gorm:"column:waktu_mulai" json:"waktu_mulai,omitempty"`
+	WaktuSelesai   *string    `gorm:"column:waktu_selesai" json:"waktu_selesai,omitempty"`
 	PerusahaanID   uint64     `gorm:"column:perusahaan_id" json:"perusahaan_id"`
 	CabangID       uint64     `gorm:"column:cabang_id" json:"cabang_id"`
 	ChannelBooking string     `gorm:"column:jenis_booking" json:"jenis_booking"`
