@@ -114,7 +114,15 @@ func mapTransaksiToResponse(t *model.Transaksi) transaksidto.TransaksiResponse {
 		Tanggal:          t.TanggalServis,
 		Mekanik:          "-",
 		Keluhan:          t.Keluhan,
+		SubtotalLayanan:  t.SubtotalLayanan,
+		SubtotalBarang:   t.SubtotalBarang,
+		Diskon:           t.Diskon,
+		Pajak:            t.NilaiPajak,
+		FeePlatform:      t.FeePlatform,
 		Total:            t.FinalTotalBiaya,
+		MetodeBayar:      t.MetodeBayar,
+		NominalDiterima:  t.NominalDiterima,
+		Kembalian:        t.Kembalian,
 		StatusServis:     t.StatusServis,
 		StatusPembayaran: t.StatusPembayaran,
 		Jasa:             make([]transaksidto.TransaksiItem, 0),
@@ -126,11 +134,20 @@ func mapTransaksiToResponse(t *model.Transaksi) transaksidto.TransaksiResponse {
 		resp.KmServis = *t.KmServis
 	}
 
-	// Tenant label: prefer the branch (bengkel) name, fall back to the company.
-	if t.Cabang != nil {
-		resp.TenantNama = t.Cabang.NamaCabang
-	} else if t.Perusahaan != nil {
+	// Kasir yang menangani transaksi (created_by → users.nama).
+	if t.CreatedByUser != nil {
+		resp.NamaKasir = t.CreatedByUser.Nama
+	}
+
+	// Tenant = nama perusahaan; cabang ditampilkan terpisah.
+	if t.Perusahaan != nil {
 		resp.TenantNama = t.Perusahaan.NamaPerusahaan
+	}
+	if t.Cabang != nil {
+		resp.NamaCabang = t.Cabang.NamaCabang
+		if resp.TenantNama == "" && t.Cabang.Perusahaan != nil {
+			resp.TenantNama = t.Cabang.Perusahaan.NamaPerusahaan
+		}
 	}
 
 	if t.Kendaraan != nil {
@@ -143,16 +160,21 @@ func mapTransaksiToResponse(t *model.Transaksi) transaksidto.TransaksiResponse {
 	}
 
 	for _, l := range t.LayananList {
+		mekanik := ""
+		if l.Mekanik != nil {
+			mekanik = l.Mekanik.Nama
+		}
 		resp.Jasa = append(resp.Jasa, transaksidto.TransaksiItem{
 			Nama:        l.NamaLayananSnapshot,
 			Harga:       l.HargaLayananSnapshot,
 			Qty:         1,
 			IsSparepart: false,
 			Subtotal:    l.HargaLayananSnapshot,
+			Mekanik:     mekanik,
 		})
 		// First mechanic encountered becomes the displayed mekanik label.
-		if resp.Mekanik == "-" && l.Mekanik != nil && l.Mekanik.Nama != "" {
-			resp.Mekanik = l.Mekanik.Nama
+		if resp.Mekanik == "-" && mekanik != "" {
+			resp.Mekanik = mekanik
 		}
 	}
 

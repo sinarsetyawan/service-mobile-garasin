@@ -23,6 +23,7 @@ func (r *TransaksiRepository) preloads(tx *gorm.DB) *gorm.DB {
 		Preload("Kendaraan").
 		Preload("Cabang.Perusahaan").
 		Preload("Perusahaan").
+		Preload("CreatedByUser").
 		Preload("LayananList.Mekanik").
 		Preload("BarangList")
 }

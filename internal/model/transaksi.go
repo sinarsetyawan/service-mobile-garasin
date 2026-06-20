@@ -29,22 +29,30 @@ type Transaksi struct {
 	SubtotalLayanan  float64    `gorm:"column:subtotal_layanan" json:"subtotal_layanan"`
 	SubtotalBarang   float64    `gorm:"column:subtotal_barang" json:"subtotal_barang"`
 	Diskon           float64    `gorm:"column:diskon" json:"diskon"`
+	DiskonPersen     float64    `gorm:"column:diskon_persen" json:"diskon_persen"`
+	FeePlatform      float64    `gorm:"column:fee_platform" json:"fee_platform"`
+	PajakPersen      float64    `gorm:"column:pajak_persen" json:"pajak_persen"`
 	NilaiPajak       float64    `gorm:"column:nilai_pajak" json:"nilai_pajak"`
 	TotalBiaya       float64    `gorm:"column:total_biaya" json:"total_biaya"`
 	FinalTotalBiaya  float64    `gorm:"column:final_total_biaya" json:"final_total_biaya"`
+	Pembulatan       float64    `gorm:"column:pembulatan" json:"pembulatan"`
 	MetodeBayar      string     `gorm:"column:metode_bayar" json:"metode_bayar"`
+	NominalDiterima  float64    `gorm:"column:nominal_diterima" json:"nominal_diterima"`
+	Kembalian        float64    `gorm:"column:kembalian" json:"kembalian"`
 	StatusServis     string     `gorm:"column:status_servis" json:"status_servis"`
 	StatusPembayaran string     `gorm:"column:status_pembayaran" json:"status_pembayaran"`
 	TanggalBayar     *time.Time `gorm:"column:tanggal_bayar" json:"tanggal_bayar,omitempty"`
 	PerusahaanID     uint64     `gorm:"column:perusahaan_id" json:"perusahaan_id"`
 	CabangID         *uint64    `gorm:"column:cabang_id" json:"cabang_id,omitempty"`
+	CreatedBy        *uint64    `gorm:"column:created_by" json:"created_by,omitempty"`
 	CreatedAt        time.Time  `gorm:"column:created_at;autoCreateTime" json:"created_at"`
 
-	Kendaraan   *Kendaraan         `gorm:"foreignKey:KendaraanID" json:"kendaraan,omitempty"`
-	Cabang      *Cabang            `gorm:"foreignKey:CabangID" json:"cabang,omitempty"`
-	Perusahaan  *Perusahaan        `gorm:"foreignKey:PerusahaanID" json:"perusahaan,omitempty"`
-	LayananList []TransaksiLayanan `gorm:"foreignKey:TransaksiID" json:"layanan_list,omitempty"`
-	BarangList  []TransaksiBarang  `gorm:"foreignKey:TransaksiID" json:"barang_list,omitempty"`
+	Kendaraan     *Kendaraan         `gorm:"foreignKey:KendaraanID" json:"kendaraan,omitempty"`
+	Cabang        *Cabang            `gorm:"foreignKey:CabangID" json:"cabang,omitempty"`
+	Perusahaan    *Perusahaan        `gorm:"foreignKey:PerusahaanID" json:"perusahaan,omitempty"`
+	CreatedByUser *User              `gorm:"foreignKey:CreatedBy" json:"created_by_user,omitempty"`
+	LayananList   []TransaksiLayanan `gorm:"foreignKey:TransaksiID" json:"layanan_list,omitempty"`
+	BarangList    []TransaksiBarang  `gorm:"foreignKey:TransaksiID" json:"barang_list,omitempty"`
 }
 
 func (Transaksi) TableName() string {

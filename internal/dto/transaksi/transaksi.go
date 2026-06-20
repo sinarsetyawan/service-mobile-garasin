@@ -10,13 +10,23 @@ type TransaksiResponse struct {
 	KodeTransaksi    string           `json:"kodeTransaksi"`
 	Tanggal          time.Time        `json:"tanggal"`
 	TenantNama       string           `json:"tenantNama"`
+	NamaCabang       string           `json:"namaCabang"`
 	Vehicle          TransaksiVehicle `json:"vehicle"`
 	Mekanik          string           `json:"mekanik"`
+	NamaKasir        string           `json:"namaKasir"`
 	KmServis         int              `json:"kmServis"`
 	Keluhan          string           `json:"keluhan"`
 	Jasa             []TransaksiItem  `json:"jasa"`
 	Sparepart        []TransaksiItem  `json:"sparepart"`
+	SubtotalLayanan  float64          `json:"subtotalLayanan"`
+	SubtotalBarang   float64          `json:"subtotalBarang"`
+	Diskon           float64          `json:"diskon"`
+	Pajak            float64          `json:"pajak"`
+	FeePlatform      float64          `json:"feePlatform"`
 	Total            float64          `json:"total"`
+	MetodeBayar      string           `json:"metodeBayar"`
+	NominalDiterima  float64          `json:"nominalDiterima"`
+	Kembalian        float64          `json:"kembalian"`
 	StatusServis     string           `json:"statusServis"`
 	StatusPembayaran string           `json:"statusPembayaran"`
 	FotoUrls         []string         `json:"fotoUrls"`
@@ -39,6 +49,7 @@ type TransaksiItem struct {
 	Qty         int     `json:"qty"`
 	IsSparepart bool    `json:"isSparepart"`
 	Subtotal    float64 `json:"subtotal"`
+	Mekanik     string  `json:"mekanik,omitempty"`
 	KodeBarang  string  `json:"kodeBarang,omitempty"`
 	Satuan      string  `json:"satuan,omitempty"`
 }
