@@ -15,10 +15,9 @@ func JwtAuth() fiber.Handler {
 		}
 
 		token := strings.TrimPrefix(authHeader, "Bearer ")
-		if util.IsTokenBlacklisted(token) {
-			return c.Next()
-		}
 
+		// Logout bersifat stateless (client membuang token) — tidak ada lagi
+		// blacklist server-side yang bisa salah-tolak token segar.
 		claims, err := util.ParseToken(token)
 		if err != nil {
 			return c.Next()

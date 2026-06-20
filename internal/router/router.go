@@ -24,6 +24,7 @@ func Setup(app *fiber.App) {
 	kuotaRepo := repository.NewKuotaAntrianRepository()
 	antrianRepo := repository.NewAntrianRepository()
 	transaksiRepo := repository.NewTransaksiRepository()
+	penjualanRepo := repository.NewPenjualanRepository()
 
 	loginAttemptService := service.NewLoginAttemptService()
 	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService)
@@ -31,11 +32,13 @@ func Setup(app *fiber.App) {
 	bookingService := service.NewBookingService(bookingRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo, antrianRepo)
 	antrianService := service.NewAntrianService(antrianRepo, cabangRepo, pelangganRepo, ppRepo)
 	transaksiService := service.NewTransaksiService(transaksiRepo, pelangganRepo, ppRepo)
+	penjualanService := service.NewPenjualanService(penjualanRepo, pelangganRepo, ppRepo)
 
 	authController := controller.NewAuthController(authService, googleService)
 	bookingController := controller.NewBookingController(bookingService)
 	antrianController := controller.NewAntrianController(antrianService)
 	transaksiController := controller.NewTransaksiController(transaksiService)
+	penjualanController := controller.NewPenjualanController(penjualanService)
 
 	app.Use(middleware.JwtAuth())
 
@@ -67,4 +70,7 @@ func Setup(app *fiber.App) {
 	transaksiGroup := api.Group("/transaksi", middleware.JwtRequired())
 	transaksiGroup.Get("/", transaksiController.ListTransaksi)
 	transaksiGroup.Get("/:id", transaksiController.GetTransaksiByID)
+
+	penjualanGroup := api.Group("/penjualan", middleware.JwtRequired())
+	penjualanGroup.Get("/", penjualanController.ListPenjualan)
 }

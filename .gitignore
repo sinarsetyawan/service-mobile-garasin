@@ -1,6 +1,43 @@
+# ─── Environment & secrets ───────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ─── Compiled binaries & build output ────────────────────
+/mitra-bengkel
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/bin/
+/build/
+/dist/
+/tmp/
+
+# ─── Go test & coverage ──────────────────────────────────
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# ─── Go workspace ────────────────────────────────────────
+go.work
+go.work.sum
+vendor/
+
+# ─── Editors / IDE ───────────────────────────────────────
 .idea/
-logs/
+.vscode/
+
+# ─── OS files ────────────────────────────────────────────
 .DS_Store
+Thumbs.db
+
+# ─── Logs & scratch files ────────────────────────────────
+logs/
 *.log
 *.tmp
 *.bak

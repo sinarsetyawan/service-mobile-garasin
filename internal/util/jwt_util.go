@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"mitra-bengkel/internal/config"
 )
 
@@ -36,6 +37,7 @@ func GenerateToken(email, role string, userID uint64, perusahaanID, cabangID *ui
 		"sub":    email,
 		"role":   role,
 		"userId": userID,
+		"jti":    uuid.NewString(),
 		"iat":    time.Now().Unix(),
 		"exp":    time.Now().Add(time.Duration(config.App.JWTExpirationMs) * time.Millisecond).Unix(),
 	}
@@ -54,6 +56,7 @@ func GenerateRefreshToken(email string, userID uint64) (string, error) {
 		"sub":       email,
 		"userId":    userID,
 		"tokenType": "refresh",
+		"jti":       uuid.NewString(),
 		"iat":       time.Now().Unix(),
 		"exp":       time.Now().Add(time.Duration(config.App.JWTRefreshExpirationMs) * time.Millisecond).Unix(),
 	}

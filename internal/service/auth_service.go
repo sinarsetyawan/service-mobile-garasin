@@ -261,10 +261,11 @@ func (s *AuthService) UpdateProfile(email string, req authdto.UpdateProfileReque
 	return &resp, nil
 }
 
+// Logout bersifat stateless: client membuang token-nya sendiri. Tidak ada
+// blacklist server-side karena (a) manfaatnya kecil untuk app pelanggan dan
+// (b) blacklist in-memory sebelumnya menyebabkan token segar salah-tolak (401)
+// setelah logout→login. Token tetap dibatasi oleh exp.
 func (s *AuthService) Logout(email, token string) map[string]string {
-	if token != "" {
-		util.BlacklistToken(token)
-	}
 	return map[string]string{"message": "Logout berhasil"}
 }
 
