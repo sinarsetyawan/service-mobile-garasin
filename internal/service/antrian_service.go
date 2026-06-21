@@ -160,7 +160,7 @@ func mapAntrianToResponse(a *model.Antrian, posisi int) *antrianDto.AntrianRespo
 	if a.Cabang != nil {
 		tenantNama = a.Cabang.NamaCabang
 	}
-	return &antrianDto.AntrianResponse{
+	resp := &antrianDto.AntrianResponse{
 		ID:            a.ID,
 		NomorAntrian:  a.NomorAntrian,
 		TenantNama:    tenantNama,
@@ -169,4 +169,9 @@ func mapAntrianToResponse(a *model.Antrian, posisi int) *antrianDto.AntrianRespo
 		EstimasiMenit: posisi * estimasiPerAntrian,
 		Tanggal:       a.TanggalAntrian.Format(time.RFC3339),
 	}
+	if a.Loket != nil {
+		nl := a.Loket.NomorLoket
+		resp.NomorLoket = &nl
+	}
+	return resp
 }

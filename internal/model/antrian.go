@@ -23,6 +23,7 @@ type Antrian struct {
 	PerusahaanID     *uint64    `gorm:"column:perusahaan_id" json:"perusahaan_id,omitempty"`
 	CabangID         *uint64    `gorm:"column:cabang_id" json:"cabang_id,omitempty"`
 	BookingServiceID *uint64    `gorm:"column:booking_service_id" json:"booking_service_id,omitempty"`
+	LoketID          *uint64    `gorm:"column:loket_id" json:"loket_id,omitempty"`
 	CheckinAt        *time.Time `gorm:"column:checkin_at" json:"checkin_at,omitempty"`
 	CreatedBy        *uint64    `gorm:"column:created_by" json:"created_by,omitempty"`
 	UpdatedBy        *uint64    `gorm:"column:updated_by" json:"updated_by,omitempty"`
@@ -30,6 +31,7 @@ type Antrian struct {
 	UpdatedAt        time.Time  `gorm:"column:updated_at;autoUpdateTime" json:"updated_at"`
 
 	Cabang *Cabang `gorm:"foreignKey:CabangID" json:"cabang,omitempty"`
+	Loket  *Loket  `gorm:"foreignKey:LoketID" json:"loket,omitempty"`
 }
 
 func (Antrian) TableName() string {

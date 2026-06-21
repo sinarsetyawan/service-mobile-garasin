@@ -41,7 +41,7 @@ func (r *AntrianRepository) Create(a *model.Antrian) error {
 // preloading Cabang, or (nil, nil) when none exists.
 func (r *AntrianRepository) FindActiveByPelangganID(pelangganID uint64) (*model.Antrian, error) {
 	var a model.Antrian
-	err := r.db.Preload("Cabang").
+	err := r.db.Preload("Cabang").Preload("Loket").
 		Where("pelanggan_id = ? AND status_antrian IN ?", pelangganID, activeStatuses).
 		Order("created_at DESC").
 		First(&a).Error
