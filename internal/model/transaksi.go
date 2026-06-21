@@ -16,6 +16,13 @@ const (
 	StatusBayarLunas      = "lunas"
 )
 
+// Reminder lifecycle status values on transaksi_barang.status_reminder.
+const (
+	StatusReminderOpen    = "OPEN"
+	StatusReminderDone    = "DONE"
+	StatusReminderDismiss = "DISMISS"
+)
+
 // Transaksi maps the shared `transaksi` table. Only the columns the customer
 // app's service history needs are mapped.
 type Transaksi struct {
@@ -87,6 +94,18 @@ type TransaksiBarang struct {
 	Jumlah              int     `gorm:"column:jumlah" json:"jumlah"`
 	HargaBarangSnapshot float64 `gorm:"column:harga_barang_snapshot" json:"harga_barang_snapshot"`
 	Subtotal            float64 `gorm:"column:subtotal" json:"subtotal"`
+
+	// Reminder service columns (shared schema).
+	KendaraanID     *uint64    `gorm:"column:kendaraan_id" json:"kendaraan_id,omitempty"`
+	PelangganID     *uint64    `gorm:"column:pelanggan_id" json:"pelanggan_id,omitempty"`
+	KmService       *int       `gorm:"column:km_service" json:"km_service,omitempty"`
+	KmReminder      *int       `gorm:"column:km_reminder" json:"km_reminder,omitempty"`
+	TanggalService  *time.Time `gorm:"column:tanggal_service" json:"tanggal_service,omitempty"`
+	TanggalReminder *time.Time `gorm:"column:tanggal_reminder" json:"tanggal_reminder,omitempty"`
+	StatusReminder  string     `gorm:"column:status_reminder" json:"status_reminder"`
+
+	Barang    *Barang    `gorm:"foreignKey:BarangID" json:"barang,omitempty"`
+	Kendaraan *Kendaraan `gorm:"foreignKey:KendaraanID" json:"kendaraan,omitempty"`
 }
 
 func (TransaksiBarang) TableName() string {

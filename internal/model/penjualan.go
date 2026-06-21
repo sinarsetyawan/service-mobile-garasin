@@ -69,9 +69,12 @@ func (PenjualanDetail) TableName() string {
 // Barang maps the minimal subset of the shared `barang` table needed to surface
 // the goods code on a penjualan detail line.
 type Barang struct {
-	ID         uint64 `gorm:"primaryKey;autoIncrement" json:"id"`
-	KodeBarang string `gorm:"column:kode_barang" json:"kode_barang"`
-	NamaBarang string `gorm:"column:nama_barang" json:"nama_barang"`
+	ID            uint64 `gorm:"primaryKey;autoIncrement" json:"id"`
+	KodeBarang    string `gorm:"column:kode_barang" json:"kode_barang"`
+	NamaBarang    string `gorm:"column:nama_barang" json:"nama_barang"`
+	IsReminder    bool   `gorm:"column:is_reminder" json:"is_reminder"`
+	IntervalKm    *int   `gorm:"column:interval_km" json:"interval_km,omitempty"`
+	IntervalBulan *int   `gorm:"column:interval_bulan" json:"interval_bulan,omitempty"`
 }
 
 func (Barang) TableName() string {
