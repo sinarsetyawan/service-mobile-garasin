@@ -327,6 +327,7 @@ func (s *AuthService) toPelangganResponse(p *model.Pelanggan, perusahaan *model.
 		Provider:     p.Provider,
 		ProviderID:   p.ProviderID,
 		Status:       p.Status,
+		LastLoginAt:  p.LastLoginAt,
 		CreatedAt:    p.CreatedAt,
 		UpdatedAt:    p.UpdatedAt,
 	}

@@ -62,6 +62,7 @@ type UserResponse struct {
 	ProviderID         string               `json:"providerId,omitempty"`
 	EmailVerified      *bool                `json:"emailVerified,omitempty"`
 	Status             string               `json:"status,omitempty"`
+	LastLoginAt        *time.Time           `json:"lastLoginAt,omitempty"`
 	NamaPerusahaan     string               `json:"namaPerusahaan,omitempty"`
 	StatusPlatform     string               `json:"statusPlatform,omitempty"`
 	PlatformExpiredAt  *time.Time           `json:"platformExpiredAt,omitempty"`
