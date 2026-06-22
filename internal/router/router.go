@@ -26,6 +26,7 @@ func Setup(app *fiber.App) {
 	transaksiRepo := repository.NewTransaksiRepository()
 	penjualanRepo := repository.NewPenjualanRepository()
 	reminderRepo := repository.NewReminderRepository()
+	promoRepo := repository.NewPromoRepository()
 	operasionalRepo := repository.NewOperasionalRepository()
 	operasionalKhususRepo := repository.NewOperasionalKhususRepository()
 	notificationRepo := repository.NewNotificationRepository()
@@ -38,6 +39,7 @@ func Setup(app *fiber.App) {
 	transaksiService := service.NewTransaksiService(transaksiRepo, pelangganRepo, ppRepo)
 	penjualanService := service.NewPenjualanService(penjualanRepo, pelangganRepo, ppRepo)
 	reminderService := service.NewReminderService(reminderRepo, pelangganRepo, ppRepo)
+	promoService := service.NewPromoService(promoRepo, cabangRepo, pelangganRepo, ppRepo)
 	notificationService := service.NewNotificationService(notificationRepo, pelangganRepo)
 
 	authController := controller.NewAuthController(authService, googleService)
@@ -46,6 +48,7 @@ func Setup(app *fiber.App) {
 	transaksiController := controller.NewTransaksiController(transaksiService)
 	penjualanController := controller.NewPenjualanController(penjualanService)
 	reminderController := controller.NewReminderController(reminderService)
+	promoController := controller.NewPromoController(promoService)
 	notificationController := controller.NewNotificationController(notificationService)
 
 	app.Use(middleware.JwtAuth())
@@ -83,6 +86,9 @@ func Setup(app *fiber.App) {
 
 	penjualanGroup := api.Group("/penjualan", middleware.JwtRequired())
 	penjualanGroup.Get("/", penjualanController.ListPenjualan)
+
+	promoGroup := api.Group("/promo", middleware.JwtRequired())
+	promoGroup.Get("/", promoController.ListPromo)
 
 	reminderGroup := api.Group("/reminder", middleware.JwtRequired())
 	reminderGroup.Get("/", reminderController.ListReminders)
