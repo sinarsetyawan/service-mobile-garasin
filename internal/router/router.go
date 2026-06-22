@@ -26,11 +26,13 @@ func Setup(app *fiber.App) {
 	transaksiRepo := repository.NewTransaksiRepository()
 	penjualanRepo := repository.NewPenjualanRepository()
 	reminderRepo := repository.NewReminderRepository()
+	operasionalRepo := repository.NewOperasionalRepository()
+	operasionalKhususRepo := repository.NewOperasionalKhususRepository()
 
 	loginAttemptService := service.NewLoginAttemptService()
 	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService)
 	googleService := service.NewGoogleOAuthService(pelangganRepo, ppRepo)
-	bookingService := service.NewBookingService(bookingRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo, antrianRepo)
+	bookingService := service.NewBookingService(bookingRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo, antrianRepo, operasionalRepo, operasionalKhususRepo)
 	antrianService := service.NewAntrianService(antrianRepo, cabangRepo, pelangganRepo, ppRepo)
 	transaksiService := service.NewTransaksiService(transaksiRepo, pelangganRepo, ppRepo)
 	penjualanService := service.NewPenjualanService(penjualanRepo, pelangganRepo, ppRepo)
@@ -60,6 +62,8 @@ func Setup(app *fiber.App) {
 
 	bookingGroup := api.Group("/booking", middleware.JwtRequired())
 	bookingGroup.Get("/bengkel", bookingController.ListBengkel)
+	bookingGroup.Get("/bengkel/:id/operasional", bookingController.GetOperasionalBengkel)
+	bookingGroup.Get("/bengkel/:id/operasional-khusus", bookingController.GetOperasionalKhususBengkel)
 	bookingGroup.Get("/", bookingController.ListBookings)
 	bookingGroup.Post("/", bookingController.CreateBooking)
 	bookingGroup.Post("/:id/cancel", bookingController.CancelBooking)

@@ -12,12 +12,14 @@ import (
 )
 
 type BookingService struct {
-	bookingRepo   *repository.BookingRepository
-	kuotaRepo     *repository.KuotaAntrianRepository
-	cabangRepo    *repository.CabangRepository
-	pelangganRepo *repository.PelangganRepository
-	ppRepo        *repository.PelangganPerusahaanRepository
-	antrianRepo   *repository.AntrianRepository
+	bookingRepo           *repository.BookingRepository
+	kuotaRepo             *repository.KuotaAntrianRepository
+	cabangRepo            *repository.CabangRepository
+	pelangganRepo         *repository.PelangganRepository
+	ppRepo                *repository.PelangganPerusahaanRepository
+	antrianRepo           *repository.AntrianRepository
+	operasionalRepo       *repository.OperasionalRepository
+	operasionalKhususRepo *repository.OperasionalKhususRepository
 }
 
 func NewBookingService(
@@ -27,14 +29,18 @@ func NewBookingService(
 	pelangganRepo *repository.PelangganRepository,
 	ppRepo *repository.PelangganPerusahaanRepository,
 	antrianRepo *repository.AntrianRepository,
+	operasionalRepo *repository.OperasionalRepository,
+	operasionalKhususRepo *repository.OperasionalKhususRepository,
 ) *BookingService {
 	return &BookingService{
-		bookingRepo:   bookingRepo,
-		kuotaRepo:     kuotaRepo,
-		cabangRepo:    cabangRepo,
-		pelangganRepo: pelangganRepo,
-		ppRepo:        ppRepo,
-		antrianRepo:   antrianRepo,
+		bookingRepo:           bookingRepo,
+		kuotaRepo:             kuotaRepo,
+		cabangRepo:            cabangRepo,
+		pelangganRepo:         pelangganRepo,
+		ppRepo:                ppRepo,
+		antrianRepo:           antrianRepo,
+		operasionalRepo:       operasionalRepo,
+		operasionalKhususRepo: operasionalKhususRepo,
 	}
 }
 
@@ -95,6 +101,72 @@ func (s *BookingService) ListBengkel(email string, selectedPerusahaanID *uint64)
 		})
 	}
 	return resp, nil
+}
+
+// GetOperasionalByCabang returns the weekly operating schedule of a cabang that
+// belongs to the customer's perusahaan.
+func (s *BookingService) GetOperasionalByCabang(email string, selectedPerusahaanID *uint64, cabangID uint64) ([]bookingdto.OperasionalResponse, error) {
+	if err := s.assertCabangOwned(email, selectedPerusahaanID, cabangID); err != nil {
+		return nil, err
+	}
+
+	list, err := s.operasionalRepo.ListByCabangID(cabangID)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := make([]bookingdto.OperasionalResponse, 0, len(list))
+	for _, o := range list {
+		resp = append(resp, bookingdto.OperasionalResponse{
+			ID:       o.ID,
+			Hari:     o.Hari,
+			NamaHari: o.NamaHari,
+			IsLibur:  o.IsLibur,
+			JamBuka:  o.JamBuka,
+			JamTutup: o.JamTutup,
+		})
+	}
+	return resp, nil
+}
+
+// GetOperasionalKhususByCabang returns the special closed dates of a cabang that
+// belongs to the customer's perusahaan.
+func (s *BookingService) GetOperasionalKhususByCabang(email string, selectedPerusahaanID *uint64, cabangID uint64) ([]bookingdto.OperasionalKhususResponse, error) {
+	if err := s.assertCabangOwned(email, selectedPerusahaanID, cabangID); err != nil {
+		return nil, err
+	}
+
+	list, err := s.operasionalKhususRepo.ListByCabangID(cabangID)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := make([]bookingdto.OperasionalKhususResponse, 0, len(list))
+	for _, o := range list {
+		resp = append(resp, bookingdto.OperasionalKhususResponse{
+			ID:         o.ID,
+			Tanggal:    o.Tanggal.Format("2006-01-02"),
+			Keterangan: o.Keterangan,
+		})
+	}
+	return resp, nil
+}
+
+// assertCabangOwned verifies the cabang exists and belongs to the customer's
+// resolved perusahaan, guarding against cross-tenant access.
+func (s *BookingService) assertCabangOwned(email string, selectedPerusahaanID *uint64, cabangID uint64) error {
+	_, perusahaanID, err := s.resolve(email, selectedPerusahaanID)
+	if err != nil {
+		return err
+	}
+	cabang, err := s.cabangRepo.FindByIDAndPerusahaanID(cabangID, perusahaanID)
+	if err != nil {
+		return err
+	}
+	if cabang == nil {
+		return exception.NewResourceNotFoundException("Bengkel tidak ditemukan")
+	}
+	return nil
 }
 
 // CreateBooking creates an ONLINE booking after double-booking and quota checks.
