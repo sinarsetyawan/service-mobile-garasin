@@ -28,6 +28,7 @@ func Setup(app *fiber.App) {
 	reminderRepo := repository.NewReminderRepository()
 	operasionalRepo := repository.NewOperasionalRepository()
 	operasionalKhususRepo := repository.NewOperasionalKhususRepository()
+	notificationRepo := repository.NewNotificationRepository()
 
 	loginAttemptService := service.NewLoginAttemptService()
 	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService)
@@ -37,6 +38,7 @@ func Setup(app *fiber.App) {
 	transaksiService := service.NewTransaksiService(transaksiRepo, pelangganRepo, ppRepo)
 	penjualanService := service.NewPenjualanService(penjualanRepo, pelangganRepo, ppRepo)
 	reminderService := service.NewReminderService(reminderRepo, pelangganRepo, ppRepo)
+	notificationService := service.NewNotificationService(notificationRepo, pelangganRepo)
 
 	authController := controller.NewAuthController(authService, googleService)
 	bookingController := controller.NewBookingController(bookingService)
@@ -44,6 +46,7 @@ func Setup(app *fiber.App) {
 	transaksiController := controller.NewTransaksiController(transaksiService)
 	penjualanController := controller.NewPenjualanController(penjualanService)
 	reminderController := controller.NewReminderController(reminderService)
+	notificationController := controller.NewNotificationController(notificationService)
 
 	app.Use(middleware.JwtAuth())
 
@@ -85,4 +88,11 @@ func Setup(app *fiber.App) {
 	reminderGroup.Get("/", reminderController.ListReminders)
 	reminderGroup.Post("/:id/done", reminderController.MarkDone)
 	reminderGroup.Post("/:id/dismiss", reminderController.Dismiss)
+
+	notificationGroup := api.Group("/notification", middleware.JwtRequired())
+	notificationGroup.Get("/", notificationController.List)
+	notificationGroup.Get("/unread-count", notificationController.UnreadCount)
+	notificationGroup.Put("/:id/read", notificationController.MarkRead)
+	notificationGroup.Post("/device-token", notificationController.RegisterDeviceToken)
+	notificationGroup.Delete("/device-token", notificationController.ClearDeviceToken)
 }
