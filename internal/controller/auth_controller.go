@@ -42,7 +42,7 @@ func (h *AuthController) Login(c *fiber.Ctx) error {
 	}
 
 	log.Printf("[auth] login request: %s", req.Email)
-	resp, err := h.authService.Login(req.Email, req.Password)
+	resp, err := h.authService.Login(req)
 	if err != nil {
 		return err
 	}

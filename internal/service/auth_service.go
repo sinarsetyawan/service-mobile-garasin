@@ -35,7 +35,8 @@ func NewAuthService(
 	}
 }
 
-func (s *AuthService) Login(email, password string) (map[string]any, error) {
+func (s *AuthService) Login(req authdto.LoginRequest) (map[string]any, error) {
+	email, password := req.Email, req.Password
 	if blocked := s.loginAttempt.GetBlockedSeconds(email); blocked > 0 {
 		return nil, exception.NewBusinessException(s.loginAttempt.GetErrorMessage(blocked))
 	}
@@ -47,6 +48,16 @@ func (s *AuthService) Login(email, password string) (map[string]any, error) {
 	if pelanggan == nil || bcrypt.CompareHashAndPassword([]byte(pelanggan.Password), []byte(password)) != nil {
 		s.loginAttempt.LoginFailed(email)
 		return nil, exception.NewBusinessException("Email atau password salah")
+	}
+
+	// Backfill provider/provider_id bila pelanggan lama belum punya. Akun
+	// email/password default ke "local"; jalur sosial mengirim provider sendiri.
+	if pelanggan.Provider == "" {
+		pelanggan.Provider = derefOr(req.Provider, "local")
+		pelanggan.ProviderID = derefOr(req.ProviderID, "")
+		if err := s.pelangganRepo.Save(pelanggan); err != nil {
+			return nil, err
+		}
 	}
 
 	pps, err := s.ppRepo.FindAllByPelangganID(pelanggan.ID)
@@ -109,11 +120,13 @@ func (s *AuthService) Register(req authdto.RegisterRequest) (*authdto.UserRespon
 	}
 
 	pelanggan := &model.Pelanggan{
-		Email:    req.Email,
-		Password: string(hashed),
-		Nama:     req.Nama,
-		NoHp:     req.NoHp,
-		Status:   "1",
+		Email:      req.Email,
+		Password:   string(hashed),
+		Nama:       req.Nama,
+		NoHp:       req.NoHp,
+		Status:     "1",
+		Provider:   derefOr(req.Provider, "local"),
+		ProviderID: derefOr(req.ProviderID, ""),
 	}
 	if req.Alamat != nil {
 		pelanggan.Alamat = *req.Alamat
@@ -265,7 +278,15 @@ func (s *AuthService) UpdateProfile(email string, req authdto.UpdateProfileReque
 // blacklist server-side karena (a) manfaatnya kecil untuk app pelanggan dan
 // (b) blacklist in-memory sebelumnya menyebabkan token segar salah-tolak (401)
 // setelah logout→login. Token tetap dibatasi oleh exp.
+//
+// Memperbarui last_login_at saat logout (best-effort): kegagalan update tidak
+// menggagalkan logout karena token tetap dibuang di sisi client.
 func (s *AuthService) Logout(email, token string) map[string]string {
+	if pelanggan, err := s.pelangganRepo.FindByEmail(email); err == nil && pelanggan != nil {
+		now := time.Now()
+		pelanggan.LastLoginAt = &now
+		_ = s.pelangganRepo.Save(pelanggan)
+	}
 	return map[string]string{"message": "Logout berhasil"}
 }
 
@@ -359,6 +380,14 @@ func toMemberships(pps []model.PelangganPerusahaan) []authdto.MembershipResponse
 		})
 	}
 	return memberships
+}
+
+// derefOr mengembalikan nilai yang ditunjuk *s, atau def bila nil/kosong.
+func derefOr(s *string, def string) string {
+	if s == nil || *s == "" {
+		return def
+	}
+	return *s
 }
 
 // parseDate mengubah string "YYYY-MM-DD" menjadi *time.Time. Mengembalikan nil bila kosong/invalid.

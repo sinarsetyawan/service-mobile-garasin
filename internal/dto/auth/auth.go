@@ -3,8 +3,10 @@ package auth
 import "time"
 
 type LoginRequest struct {
-	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required"`
+	Email      string  `json:"email" validate:"required,email"`
+	Password   string  `json:"password" validate:"required"`
+	Provider   *string `json:"provider"`
+	ProviderID *string `json:"providerId"`
 }
 
 type RegisterRequest struct {
@@ -15,6 +17,8 @@ type RegisterRequest struct {
 	Alamat        *string `json:"alamat"`
 	TanggalLahir  *string `json:"tanggalLahir"`
 	JenisKelamin  *string `json:"jenisKelamin"`
+	Provider      *string `json:"provider"`
+	ProviderID    *string `json:"providerId"`
 	KodeLangganan string  `json:"kodeLangganan" validate:"required"`
 }
 
