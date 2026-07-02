@@ -30,6 +30,7 @@ func Setup(app *fiber.App) {
 	operasionalRepo := repository.NewOperasionalRepository()
 	operasionalKhususRepo := repository.NewOperasionalKhususRepository()
 	notificationRepo := repository.NewNotificationRepository()
+	feedbackRepo := repository.NewFeedbackRepository()
 
 	loginAttemptService := service.NewLoginAttemptService()
 	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService)
@@ -41,6 +42,7 @@ func Setup(app *fiber.App) {
 	reminderService := service.NewReminderService(reminderRepo, pelangganRepo, ppRepo)
 	promoService := service.NewPromoService(promoRepo, cabangRepo, pelangganRepo, ppRepo)
 	notificationService := service.NewNotificationService(notificationRepo, pelangganRepo)
+	feedbackService := service.NewFeedbackService(feedbackRepo, transaksiRepo, pelangganRepo, ppRepo)
 
 	authController := controller.NewAuthController(authService, googleService)
 	bookingController := controller.NewBookingController(bookingService)
@@ -50,6 +52,7 @@ func Setup(app *fiber.App) {
 	reminderController := controller.NewReminderController(reminderService)
 	promoController := controller.NewPromoController(promoService)
 	notificationController := controller.NewNotificationController(notificationService)
+	feedbackController := controller.NewFeedbackController(feedbackService)
 
 	app.Use(middleware.JwtAuth())
 
@@ -89,6 +92,10 @@ func Setup(app *fiber.App) {
 
 	promoGroup := api.Group("/promo", middleware.JwtRequired())
 	promoGroup.Get("/", promoController.ListPromo)
+
+	feedbackGroup := api.Group("/feedback", middleware.JwtRequired())
+	feedbackGroup.Post("/", feedbackController.SubmitFeedback)
+	feedbackGroup.Get("/exists", feedbackController.FeedbackExists)
 
 	reminderGroup := api.Group("/reminder", middleware.JwtRequired())
 	reminderGroup.Get("/", reminderController.ListReminders)
