@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -358,6 +359,22 @@ func (s *BookingService) CheckinBooking(email string, selectedPerusahaanID *uint
 		return nil, exception.NewBusinessException("QR code bengkel tidak sesuai dengan booking ini")
 	}
 
+	// Validasi geofence: pelanggan harus berada dalam radius lokasi cabang.
+	// Dilewati bila cabang belum punya koordinat atau radius belum di-set
+	// (opt-in per cabang, aman untuk data lama).
+	if cabang.RadiusMeter != nil && *cabang.RadiusMeter > 0 &&
+		cabang.Latitude != nil && cabang.Longitude != nil {
+		if req.Latitude == nil || req.Longitude == nil {
+			return nil, exception.NewBusinessException("Lokasi GPS diperlukan untuk check-in. Aktifkan izin lokasi.")
+		}
+		jarak := haversineMeter(*cabang.Latitude, *cabang.Longitude, *req.Latitude, *req.Longitude)
+		if jarak > float64(*cabang.RadiusMeter) {
+			return nil, exception.NewBusinessException(fmt.Sprintf(
+				"Anda berada %.0f m dari lokasi bengkel. Check-in hanya dalam radius %d m — mohon hadir di tempat.",
+				jarak, *cabang.RadiusMeter))
+		}
+	}
+
 	// Saat check-in, otomatis buatkan antrian untuk booking ini (mirror Spring
 	// checkinBooking → createAntrianForBooking): generate nomor antrian harian
 	// per cabang, status WAITING, lalu tautkan ke booking.
@@ -392,6 +409,18 @@ func (s *BookingService) CheckinBooking(email string, selectedPerusahaanID *uint
 
 	resp := mapBookingToResponse(booking, cabang)
 	return &resp, nil
+}
+
+// haversineMeter mengembalikan jarak great-circle antara dua titik koordinat
+// dalam meter (rumus Haversine).
+func haversineMeter(lat1, lon1, lat2, lon2 float64) float64 {
+	const R = 6371000 // radius bumi (meter)
+	dLat := (lat2 - lat1) * math.Pi / 180
+	dLon := (lon2 - lon1) * math.Pi / 180
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(lat1*math.Pi/180)*math.Cos(lat2*math.Pi/180)*
+			math.Sin(dLon/2)*math.Sin(dLon/2)
+	return R * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }
 
 func mapBookingToResponse(b *model.BookingService, cabang *model.Cabang) bookingdto.BookingResponse {

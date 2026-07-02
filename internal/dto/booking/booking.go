@@ -14,6 +14,10 @@ type CreateBookingRequest struct {
 // the app sends it so the backend can verify the customer is at the right branch.
 type CheckinBookingRequest struct {
 	KodeCabang string `json:"kodeCabang" validate:"required"`
+	// Latitude/Longitude adalah koordinat GPS pelanggan saat check-in. Opsional:
+	// dipakai backend untuk memvalidasi kehadiran dalam radius lokasi cabang.
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
 }
 
 // BookingResponse mirrors the subset of the Spring BookingServiceResponse that

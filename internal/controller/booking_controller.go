@@ -153,7 +153,7 @@ func (h *BookingController) CancelBooking(c *fiber.Ctx) error {
 // CheckinBooking godoc
 //
 //	@Summary		Check-in booking via QR
-//	@Description	Check-in booking milik pelanggan dengan memindai QR code (kode cabang) yang ada di bengkel. Hanya berlaku pada tanggal booking. Saat check-in, antrian otomatis dibuat dan status booking diubah ke CHECKIN.
+//	@Description	Check-in booking milik pelanggan dengan memindai QR code (kode cabang) yang ada di bengkel. Hanya berlaku pada tanggal booking. Jika cabang mengaktifkan radius, koordinat GPS (latitude/longitude) wajib dan harus berada dalam radius lokasi cabang. Saat check-in, antrian otomatis dibuat dan status booking diubah ke CHECKIN.
 //	@Tags			Booking
 //	@Accept			json
 //	@Produce		json
