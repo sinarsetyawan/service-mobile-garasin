@@ -96,6 +96,7 @@ func Setup(app *fiber.App) {
 	feedbackGroup := api.Group("/feedback", middleware.JwtRequired())
 	feedbackGroup.Post("/", feedbackController.SubmitFeedback)
 	feedbackGroup.Get("/exists", feedbackController.FeedbackExists)
+	feedbackGroup.Get("/:transaksiId", feedbackController.GetFeedback)
 
 	reminderGroup := api.Group("/reminder", middleware.JwtRequired())
 	reminderGroup.Get("/", reminderController.ListReminders)

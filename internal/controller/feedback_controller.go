@@ -51,6 +51,37 @@ func (h *FeedbackController) SubmitFeedback(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(response.Success("Feedback berhasil dikirim", resp))
 }
 
+// GetFeedback godoc
+//
+//	@Summary		Detail feedback transaksi
+//	@Description	Mengembalikan feedback pelanggan untuk sebuah transaksi: rating tiap aspek, komentar, status, dan balasan (tanggapan) cabang.
+//	@Tags			Feedback
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			transaksiId	path		int	true	"ID transaksi"
+//	@Success		200	{object}	response.SwaggerMessageResponse
+//	@Failure		401	{object}	response.SwaggerErrorResponse
+//	@Failure		404	{object}	response.SwaggerErrorResponse
+//	@Router			/api/feedback/{transaksiId} [get]
+func (h *FeedbackController) GetFeedback(c *fiber.Ctx) error {
+	email := util.GetCurrentUserEmail(c)
+	if email == "" {
+		return c.Status(fiber.StatusUnauthorized).
+			JSON(response.Error("Gagal mengambil feedback", "User tidak terautentikasi"))
+	}
+
+	transaksiID, err := strconv.ParseUint(c.Params("transaksiId", ""), 10, 64)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("transaksiId tidak valid", err.Error()))
+	}
+
+	resp, err := h.feedbackService.GetByTransaksi(email, util.GetCurrentPerusahaanID(c), transaksiID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Berhasil mengambil feedback", resp))
+}
+
 // FeedbackExists godoc
 //
 //	@Summary		Cek status feedback transaksi

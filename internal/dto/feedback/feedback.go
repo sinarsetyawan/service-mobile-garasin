@@ -1,5 +1,7 @@
 package feedback
 
+import "time"
+
 // FeedbackRatingInput adalah rating satu aspek layanan.
 type FeedbackRatingInput struct {
 	Kategori string `json:"kategori"`
@@ -23,8 +25,10 @@ type FeedbackRatingDto struct {
 type FeedbackResponse struct {
 	TransaksiID uint64              `json:"transaksiId"`
 	Komentar    *string             `json:"komentar,omitempty"`
+	Balasan     *string             `json:"balasan,omitempty"`
 	Status      string              `json:"status"`
 	AvgRating   float64             `json:"avgRating"`
+	CreatedAt   time.Time           `json:"createdAt"`
 	Ratings     []FeedbackRatingDto `json:"ratings"`
 }
 

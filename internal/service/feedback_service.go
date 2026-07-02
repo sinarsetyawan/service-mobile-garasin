@@ -128,6 +128,59 @@ func (s *FeedbackService) FeedbackExists(email string, selectedPerusahaanID *uin
 	return s.feedbackRepo.ExistsByTransaksi(transaksiID)
 }
 
+// GetByTransaksi mengembalikan feedback (rating tiap aspek + komentar + balasan
+// cabang + status) milik pelanggan untuk sebuah transaksi.
+func (s *FeedbackService) GetByTransaksi(email string, selectedPerusahaanID *uint64, transaksiID uint64) (*feedbackdto.FeedbackResponse, error) {
+	pelangganID, err := s.resolve(email, selectedPerusahaanID)
+	if err != nil {
+		return nil, err
+	}
+	t, err := s.transaksiRepo.FindByIDAndPelanggan(transaksiID, pelangganID)
+	if err != nil {
+		return nil, err
+	}
+	if t == nil {
+		return nil, exception.NewResourceNotFoundException("Transaksi tidak ditemukan")
+	}
+	rows, err := s.feedbackRepo.ListByTransaksi(transaksiID)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, exception.NewResourceNotFoundException("Belum ada feedback untuk transaksi ini")
+	}
+	return buildResponseFromRows(transaksiID, rows), nil
+}
+
+// buildResponseFromRows menyusun response dari baris DB (dipakai saat membaca
+// feedback yang sudah tersimpan, termasuk balasan cabang).
+func buildResponseFromRows(transaksiID uint64, rows []model.Feedback) *feedbackdto.FeedbackResponse {
+	ratingByKategori := make(map[string]int, len(rows))
+	total := 0
+	for _, f := range rows {
+		ratingByKategori[f.Kategori] = f.Rating
+		total += f.Rating
+	}
+	ratings := make([]feedbackdto.FeedbackRatingDto, 0, len(model.FeedbackKategoriAll))
+	for _, kategori := range model.FeedbackKategoriAll {
+		ratings = append(ratings, feedbackdto.FeedbackRatingDto{Kategori: kategori, Rating: ratingByKategori[kategori]})
+	}
+	avg := 0.0
+	if len(rows) > 0 {
+		avg = float64(total) / float64(len(rows))
+	}
+	first := rows[0]
+	return &feedbackdto.FeedbackResponse{
+		TransaksiID: transaksiID,
+		Komentar:    first.Komentar,
+		Balasan:     first.Balasan,
+		Status:      first.Status,
+		AvgRating:   avg,
+		CreatedAt:   first.CreatedAt,
+		Ratings:     ratings,
+	}
+}
+
 // validateRatings memastikan keempat aspek dinilai (1-5) tepat satu kali.
 func validateRatings(inputs []feedbackdto.FeedbackRatingInput) (map[string]int, error) {
 	result := make(map[string]int)
