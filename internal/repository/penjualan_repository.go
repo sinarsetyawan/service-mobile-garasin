@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"time"
+
 	"gorm.io/gorm"
 	"mitra-bengkel/internal/config"
 	"mitra-bengkel/internal/model"
@@ -27,25 +29,34 @@ func (r *PenjualanRepository) preloads(tx *gorm.DB) *gorm.DB {
 // ListByPelangganPaged returns a page of penjualan for a pelanggan, newest
 // first, with related rows preloaded. When statuses is non-empty the result is
 // filtered by status_pembayaran. It also returns the total count matching the
-// filter (for pagination).
-func (r *PenjualanRepository) ListByPelangganPaged(pelangganID uint64, statuses []string, limit, offset int) ([]model.Penjualan, int64, error) {
-	where := r.db.Model(&model.Penjualan{}).Where("pelanggan_id = ?", pelangganID)
-	if len(statuses) > 0 {
-		where = where.Where("status_pembayaran IN ?", statuses)
+// filter (for pagination). keyword filters by no_faktur (substring match)
+// when non-empty; startDate/endDate filter by COALESCE(tanggal_bayar,
+// created_at) when non-nil, matching the date shown in the customer app.
+func (r *PenjualanRepository) ListByPelangganPaged(pelangganID uint64, statuses []string, limit, offset int, keyword string, startDate, endDate *time.Time) ([]model.Penjualan, int64, error) {
+	applyFilters := func(tx *gorm.DB) *gorm.DB {
+		tx = tx.Where("pelanggan_id = ?", pelangganID)
+		if len(statuses) > 0 {
+			tx = tx.Where("status_pembayaran IN ?", statuses)
+		}
+		if keyword != "" {
+			tx = tx.Where("no_faktur LIKE ?", "%"+keyword+"%")
+		}
+		if startDate != nil {
+			tx = tx.Where("COALESCE(tanggal_bayar, created_at) >= ?", *startDate)
+		}
+		if endDate != nil {
+			tx = tx.Where("COALESCE(tanggal_bayar, created_at) <= ?", *endDate)
+		}
+		return tx
 	}
 
 	var total int64
-	if err := where.Count(&total).Error; err != nil {
+	if err := applyFilters(r.db.Model(&model.Penjualan{})).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	query := r.preloads(r.db).Where("pelanggan_id = ?", pelangganID)
-	if len(statuses) > 0 {
-		query = query.Where("status_pembayaran IN ?", statuses)
-	}
-
 	var list []model.Penjualan
-	err := query.
+	err := applyFilters(r.preloads(r.db)).
 		Order("created_at DESC").
 		Limit(limit).
 		Offset(offset).

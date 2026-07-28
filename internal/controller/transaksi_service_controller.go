@@ -2,6 +2,8 @@ package controller
 
 import (
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"mitra-bengkel/internal/dto/response"
@@ -27,6 +29,9 @@ func NewTransaksiController(transaksiService *service.TransaksiService) *Transak
 //	@Param			status	query		string	false	"Grup status: history (default) atau active"
 //	@Param			page	query		int		false	"Nomor halaman (default 1)"
 //	@Param			limit	query		int		false	"Jumlah per halaman (default 10, maks 50)"
+//	@Param			q	query		string	false	"Cari berdasarkan kode transaksi"
+//	@Param			startDate	query		string	false	"Filter tanggal servis mulai (YYYY-MM-DD)"
+//	@Param			endDate	query		string	false	"Filter tanggal servis sampai (YYYY-MM-DD)"
 //	@Success		200	{object}	response.SwaggerMessageResponse
 //	@Failure		401	{object}	response.SwaggerErrorResponse
 //	@Router			/api/transaksi [get]
@@ -51,7 +56,21 @@ func (h *TransaksiController) ListTransaksi(c *fiber.Ctx) error {
 		limit = 50
 	}
 
-	resp, err := h.transaksiService.ListTransaksi(email, util.GetCurrentPerusahaanID(c), status, page, limit)
+	q := strings.TrimSpace(c.Query("q", ""))
+	var startDate, endDate *time.Time
+	if v := c.Query("startDate", ""); v != "" {
+		if t, err := time.Parse("2006-01-02", v); err == nil {
+			startDate = &t
+		}
+	}
+	if v := c.Query("endDate", ""); v != "" {
+		if t, err := time.Parse("2006-01-02", v); err == nil {
+			end := t.Add(24*time.Hour - time.Second)
+			endDate = &end
+		}
+	}
+
+	resp, err := h.transaksiService.ListTransaksi(email, util.GetCurrentPerusahaanID(c), status, page, limit, q, startDate, endDate)
 	if err != nil {
 		return err
 	}

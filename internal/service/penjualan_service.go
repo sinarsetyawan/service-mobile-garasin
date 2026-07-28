@@ -1,6 +1,8 @@
 package service
 
 import (
+	"time"
+
 	penjualandto "mitra-bengkel/internal/dto/penjualan"
 	"mitra-bengkel/internal/exception"
 	"mitra-bengkel/internal/model"
@@ -50,8 +52,10 @@ func (s *PenjualanService) resolve(email string, selectedPerusahaanID *uint64) (
 
 // ListPenjualan returns a paginated page of the customer's penjualan. When
 // status is non-empty it filters by status_pembayaran; otherwise all the
-// customer's purchases are returned.
-func (s *PenjualanService) ListPenjualan(email string, selectedPerusahaanID *uint64, status string, page, perPage int) (*penjualandto.PenjualanListResponse, error) {
+// customer's purchases are returned. keyword filters by no_faktur (substring
+// match); startDate/endDate filter by tanggal_bayar (fallback created_at)
+// when non-nil.
+func (s *PenjualanService) ListPenjualan(email string, selectedPerusahaanID *uint64, status string, page, perPage int, keyword string, startDate, endDate *time.Time) (*penjualandto.PenjualanListResponse, error) {
 	pelangganID, err := s.resolve(email, selectedPerusahaanID)
 	if err != nil {
 		return nil, err
@@ -63,7 +67,7 @@ func (s *PenjualanService) ListPenjualan(email string, selectedPerusahaanID *uin
 	}
 
 	offset := (page - 1) * perPage
-	list, total, err := s.penjualanRepo.ListByPelangganPaged(pelangganID, statuses, perPage, offset)
+	list, total, err := s.penjualanRepo.ListByPelangganPaged(pelangganID, statuses, perPage, offset, keyword, startDate, endDate)
 	if err != nil {
 		return nil, err
 	}

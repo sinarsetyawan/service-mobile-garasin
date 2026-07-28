@@ -1,6 +1,8 @@
 package service
 
 import (
+	"time"
+
 	transaksidto "mitra-bengkel/internal/dto/transaksi"
 	"mitra-bengkel/internal/exception"
 	"mitra-bengkel/internal/model"
@@ -57,7 +59,9 @@ var (
 
 // ListTransaksi returns a paginated page of the customer's transaksi for the
 // given status group ("history" → finished/cancelled, anything else → active).
-func (s *TransaksiService) ListTransaksi(email string, selectedPerusahaanID *uint64, statusGroup string, page, limit int) (*transaksidto.TransaksiListResponse, error) {
+// keyword filters by kode_transaksi (substring match); startDate/endDate
+// filter by tanggal_servis when non-nil.
+func (s *TransaksiService) ListTransaksi(email string, selectedPerusahaanID *uint64, statusGroup string, page, limit int, keyword string, startDate, endDate *time.Time) (*transaksidto.TransaksiListResponse, error) {
 	pelangganID, err := s.resolve(email, selectedPerusahaanID)
 	if err != nil {
 		return nil, err
@@ -69,7 +73,7 @@ func (s *TransaksiService) ListTransaksi(email string, selectedPerusahaanID *uin
 	}
 
 	offset := (page - 1) * limit
-	list, total, err := s.transaksiRepo.ListByPelangganPaged(pelangganID, statuses, limit, offset)
+	list, total, err := s.transaksiRepo.ListByPelangganPaged(pelangganID, statuses, limit, offset, keyword, startDate, endDate)
 	if err != nil {
 		return nil, err
 	}

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 	"mitra-bengkel/internal/config"
@@ -31,17 +32,31 @@ func (r *TransaksiRepository) preloads(tx *gorm.DB) *gorm.DB {
 // ListByPelangganPaged returns a page of transaksi for a pelanggan filtered by
 // the given status_servis set, newest first, with related rows preloaded. It
 // also returns the total count matching the filter (for hasMore computation).
-func (r *TransaksiRepository) ListByPelangganPaged(pelangganID uint64, statuses []string, limit, offset int) ([]model.Transaksi, int64, error) {
+// keyword filters by kode_transaksi (substring match, case-insensitive) when
+// non-empty; startDate/endDate filter by tanggal_servis when non-nil.
+func (r *TransaksiRepository) ListByPelangganPaged(pelangganID uint64, statuses []string, limit, offset int, keyword string, startDate, endDate *time.Time) ([]model.Transaksi, int64, error) {
+	applyFilters := func(tx *gorm.DB) *gorm.DB {
+		tx = tx.Where("pelanggan_id = ? AND status_servis IN ?", pelangganID, statuses)
+		if keyword != "" {
+			tx = tx.Where("kode_transaksi LIKE ?", "%"+keyword+"%")
+		}
+		if startDate != nil {
+			tx = tx.Where("tanggal_servis >= ?", *startDate)
+		}
+		if endDate != nil {
+			tx = tx.Where("tanggal_servis <= ?", *endDate)
+		}
+		return tx
+	}
+
 	var total int64
-	if err := r.db.Model(&model.Transaksi{}).
-		Where("pelanggan_id = ? AND status_servis IN ?", pelangganID, statuses).
+	if err := applyFilters(r.db.Model(&model.Transaksi{})).
 		Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
 	var list []model.Transaksi
-	err := r.preloads(r.db).
-		Where("pelanggan_id = ? AND status_servis IN ?", pelangganID, statuses).
+	err := applyFilters(r.preloads(r.db)).
 		Order("tanggal_servis DESC").
 		Limit(limit).
 		Offset(offset).
