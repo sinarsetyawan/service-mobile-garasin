@@ -21,6 +21,10 @@ type TransaksiResponse struct {
 	SubtotalLayanan  float64          `json:"subtotalLayanan"`
 	SubtotalBarang   float64          `json:"subtotalBarang"`
 	Diskon           float64          `json:"diskon"`
+	DiskonPersen     float64          `json:"diskonPersen"`
+	PromoKode        string           `json:"promoKode,omitempty"`
+	PromoNama        string           `json:"promoNama,omitempty"`
+	NominalPromo     float64          `json:"nominalPromo"`
 	Pajak            float64          `json:"pajak"`
 	FeePlatform      float64          `json:"feePlatform"`
 	Total            float64          `json:"total"`

@@ -48,9 +48,25 @@ type BookingListResponse struct {
 
 // BengkelResponse is a cabang entry for the bengkel picker.
 type BengkelResponse struct {
-	ID         uint64 `json:"id"`
-	KodeCabang string `json:"kodeCabang"`
-	NamaCabang string `json:"namaCabang"`
-	Alamat     string `json:"alamat"`
-	Telepon    string `json:"telepon"`
+	ID         uint64   `json:"id"`
+	KodeCabang string   `json:"kodeCabang"`
+	NamaCabang string   `json:"namaCabang"`
+	Alamat     string   `json:"alamat"`
+	Telepon    string   `json:"telepon"`
+	Latitude   *float64 `json:"latitude"`
+	Longitude  *float64 `json:"longitude"`
+}
+
+// BengkelNearbyResponse is a cabang entry across all tenants, sorted by
+// distance from the customer's current location.
+type BengkelNearbyResponse struct {
+	ID             uint64   `json:"id"`
+	KodeCabang     string   `json:"kodeCabang"`
+	NamaCabang     string   `json:"namaCabang"`
+	Alamat         string   `json:"alamat"`
+	Telepon        string   `json:"telepon"`
+	Latitude       *float64 `json:"latitude"`
+	Longitude      *float64 `json:"longitude"`
+	NamaPerusahaan string   `json:"namaPerusahaan"`
+	JarakMeter     float64  `json:"jarakMeter"`
 }

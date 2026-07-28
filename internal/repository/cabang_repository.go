@@ -30,6 +30,17 @@ func (r *CabangRepository) ListByPerusahaanID(perusahaanID uint64) ([]model.Caba
 	return list, err
 }
 
+// ListAllActiveWithCoordinates returns active cabang across all tenants that
+// have a known location, with their Perusahaan preloaded.
+func (r *CabangRepository) ListAllActiveWithCoordinates() ([]model.Cabang, error) {
+	var list []model.Cabang
+	err := r.db.
+		Preload("Perusahaan").
+		Where("status = ? AND latitude IS NOT NULL AND longitude IS NOT NULL", "1").
+		Find(&list).Error
+	return list, err
+}
+
 // FindByIDAndPerusahaanID returns a cabang scoped to a perusahaan, or (nil, nil)
 // when not found.
 func (r *CabangRepository) FindByIDAndPerusahaanID(id, perusahaanID uint64) (*model.Cabang, error) {

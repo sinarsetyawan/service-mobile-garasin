@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -99,8 +100,40 @@ func (s *BookingService) ListBengkel(email string, selectedPerusahaanID *uint64)
 			NamaCabang: c.NamaCabang,
 			Alamat:     c.Alamat,
 			Telepon:    c.Telepon,
+			Latitude:   c.Latitude,
+			Longitude:  c.Longitude,
 		})
 	}
+	return resp, nil
+}
+
+// ListBengkelNearby returns active cabang across ALL tenants, sorted by
+// distance from (lat, lng). Intentionally skips tenant resolution.
+func (s *BookingService) ListBengkelNearby(lat, lng float64) ([]bookingdto.BengkelNearbyResponse, error) {
+	cabangList, err := s.cabangRepo.ListAllActiveWithCoordinates()
+	if err != nil {
+		return nil, err
+	}
+
+	resp := make([]bookingdto.BengkelNearbyResponse, 0, len(cabangList))
+	for _, c := range cabangList {
+		namaPerusahaan := ""
+		if c.Perusahaan != nil {
+			namaPerusahaan = c.Perusahaan.NamaPerusahaan
+		}
+		resp = append(resp, bookingdto.BengkelNearbyResponse{
+			ID:             c.ID,
+			KodeCabang:     c.KodeCabang,
+			NamaCabang:     c.NamaCabang,
+			Alamat:         c.Alamat,
+			Telepon:        c.Telepon,
+			Latitude:       c.Latitude,
+			Longitude:      c.Longitude,
+			NamaPerusahaan: namaPerusahaan,
+			JarakMeter:     haversineMeter(lat, lng, *c.Latitude, *c.Longitude),
+		})
+	}
+	sort.Slice(resp, func(i, j int) bool { return resp[i].JarakMeter < resp[j].JarakMeter })
 	return resp, nil
 }
 

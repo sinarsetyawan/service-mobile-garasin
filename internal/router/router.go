@@ -71,6 +71,7 @@ func Setup(app *fiber.App) {
 
 	bookingGroup := api.Group("/booking", middleware.JwtRequired())
 	bookingGroup.Get("/bengkel", bookingController.ListBengkel)
+	bookingGroup.Get("/bengkel/nearby", bookingController.ListBengkelNearby)
 	bookingGroup.Get("/bengkel/:id/operasional", bookingController.GetOperasionalBengkel)
 	bookingGroup.Get("/bengkel/:id/operasional-khusus", bookingController.GetOperasionalKhususBengkel)
 	bookingGroup.Get("/", bookingController.ListBookings)

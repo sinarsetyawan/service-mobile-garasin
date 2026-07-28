@@ -43,6 +43,40 @@ func (h *BookingController) ListBengkel(c *fiber.Ctx) error {
 	return c.JSON(response.Success("Berhasil mengambil daftar bengkel", resp))
 }
 
+// ListBengkelNearby godoc
+//
+//	@Summary		Daftar bengkel terdekat
+//	@Description	Mengambil daftar bengkel (cabang) lintas tenant, diurutkan dari yang terdekat ke lokasi yang diberikan
+//	@Tags			Booking
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			lat	query		number	true	"Latitude lokasi pelanggan"
+//	@Param			lng	query		number	true	"Longitude lokasi pelanggan"
+//	@Success		200	{object}	response.SwaggerMessageResponse
+//	@Failure		400	{object}	response.SwaggerErrorResponse
+//	@Failure		401	{object}	response.SwaggerErrorResponse
+//	@Router			/api/booking/bengkel/nearby [get]
+func (h *BookingController) ListBengkelNearby(c *fiber.Ctx) error {
+	email := util.GetCurrentUserEmail(c)
+	if email == "" {
+		return c.Status(fiber.StatusUnauthorized).
+			JSON(response.Error("Gagal mengambil bengkel", "User tidak terautentikasi"))
+	}
+
+	lat, errLat := strconv.ParseFloat(c.Query("lat"), 64)
+	lng, errLng := strconv.ParseFloat(c.Query("lng"), 64)
+	if errLat != nil || errLng != nil {
+		return c.Status(fiber.StatusBadRequest).
+			JSON(response.Error("Parameter tidak valid", "lat dan lng wajib diisi"))
+	}
+
+	resp, err := h.bookingService.ListBengkelNearby(lat, lng)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Berhasil mengambil bengkel terdekat", resp))
+}
+
 // ListBookings godoc
 //
 //	@Summary		Daftar booking saya

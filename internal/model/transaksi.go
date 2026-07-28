@@ -37,6 +37,10 @@ type Transaksi struct {
 	SubtotalBarang   float64    `gorm:"column:subtotal_barang" json:"subtotal_barang"`
 	Diskon           float64    `gorm:"column:diskon" json:"diskon"`
 	DiskonPersen     float64    `gorm:"column:diskon_persen" json:"diskon_persen"`
+	PromoID          *uint64    `gorm:"column:promo_id" json:"promo_id,omitempty"`
+	PromoKode        string     `gorm:"column:promo_kode" json:"promo_kode"`
+	PromoNama        string     `gorm:"column:promo_nama" json:"promo_nama"`
+	NominalPromo     float64    `gorm:"column:nominal_promo" json:"nominal_promo"`
 	FeePlatform      float64    `gorm:"column:fee_platform" json:"fee_platform"`
 	PajakPersen      float64    `gorm:"column:pajak_persen" json:"pajak_persen"`
 	NilaiPajak       float64    `gorm:"column:nilai_pajak" json:"nilai_pajak"`
