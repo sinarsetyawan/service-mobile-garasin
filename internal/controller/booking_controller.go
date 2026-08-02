@@ -3,6 +3,7 @@ package controller
 import (
 	"log"
 	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	bookingdto "mitra-bengkel/internal/dto/booking"
@@ -75,6 +76,52 @@ func (h *BookingController) ListBengkelNearby(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(response.Success("Berhasil mengambil bengkel terdekat", resp))
+}
+
+// ListPublishedLayanan godoc
+//
+//	@Summary		Daftar layanan published untuk booking
+//	@Tags			Booking
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		int		true	"ID Cabang"
+//	@Param			page	query		int		false	"Nomor halaman (default 1)"
+//	@Param			limit	query		int		false	"Jumlah per halaman (default 20, maks 50)"
+//	@Param			q		query		string	false	"Cari nama atau kode layanan"
+//	@Success		200		{object}	response.SwaggerMessageResponse
+//	@Router			/api/booking/bengkel/{id}/layanan [get]
+func (h *BookingController) ListPublishedLayanan(c *fiber.Ctx) error {
+	email := util.GetCurrentUserEmail(c)
+	if email == "" {
+		return c.Status(fiber.StatusUnauthorized).
+			JSON(response.Error("Gagal mengambil layanan", "User tidak terautentikasi"))
+	}
+
+	cabangID, err := strconv.ParseUint(c.Params("id"), 10, 64)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("ID tidak valid", err.Error()))
+	}
+
+	page, err := strconv.Atoi(c.Query("page", "1"))
+	if err != nil || page < 1 {
+		page = 1
+	}
+	limit, err := strconv.Atoi(c.Query("limit", "20"))
+	if err != nil || limit < 1 {
+		limit = 20
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	keyword := strings.TrimSpace(c.Query("q", ""))
+
+	resp, err := h.bookingService.ListPublishedLayanan(
+		email, util.GetCurrentPerusahaanID(c), cabangID, page, limit, keyword,
+	)
+	if err != nil {
+		return err
+	}
+	return c.JSON(response.Success("Berhasil mengambil layanan booking", resp))
 }
 
 // ListBookings godoc

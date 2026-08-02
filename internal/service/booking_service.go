@@ -15,6 +15,7 @@ import (
 
 type BookingService struct {
 	bookingRepo           *repository.BookingRepository
+	bookingLayananRepo    *repository.BookingServiceLayananRepository
 	kuotaRepo             *repository.KuotaAntrianRepository
 	cabangRepo            *repository.CabangRepository
 	pelangganRepo         *repository.PelangganRepository
@@ -22,10 +23,13 @@ type BookingService struct {
 	antrianRepo           *repository.AntrianRepository
 	operasionalRepo       *repository.OperasionalRepository
 	operasionalKhususRepo *repository.OperasionalKhususRepository
+	layananRepo           *repository.LayananRepository
+	nomorTransaksiRepo    *repository.NomorTransaksiRepository
 }
 
 func NewBookingService(
 	bookingRepo *repository.BookingRepository,
+	bookingLayananRepo *repository.BookingServiceLayananRepository,
 	kuotaRepo *repository.KuotaAntrianRepository,
 	cabangRepo *repository.CabangRepository,
 	pelangganRepo *repository.PelangganRepository,
@@ -33,9 +37,12 @@ func NewBookingService(
 	antrianRepo *repository.AntrianRepository,
 	operasionalRepo *repository.OperasionalRepository,
 	operasionalKhususRepo *repository.OperasionalKhususRepository,
+	layananRepo *repository.LayananRepository,
+	nomorTransaksiRepo *repository.NomorTransaksiRepository,
 ) *BookingService {
 	return &BookingService{
 		bookingRepo:           bookingRepo,
+		bookingLayananRepo:    bookingLayananRepo,
 		kuotaRepo:             kuotaRepo,
 		cabangRepo:            cabangRepo,
 		pelangganRepo:         pelangganRepo,
@@ -43,6 +50,8 @@ func NewBookingService(
 		antrianRepo:           antrianRepo,
 		operasionalRepo:       operasionalRepo,
 		operasionalKhususRepo: operasionalKhususRepo,
+		layananRepo:           layananRepo,
+		nomorTransaksiRepo:    nomorTransaksiRepo,
 	}
 }
 
@@ -203,6 +212,58 @@ func (s *BookingService) assertCabangOwned(email string, selectedPerusahaanID *u
 	return nil
 }
 
+// ListPublishedLayanan returns a paginated page of layanan published for booking at a cabang.
+func (s *BookingService) ListPublishedLayanan(
+	email string,
+	selectedPerusahaanID *uint64,
+	cabangID uint64,
+	page, limit int,
+	keyword string,
+) (*bookingdto.PublishedLayananListResponse, error) {
+	if err := s.assertCabangOwned(email, selectedPerusahaanID, cabangID); err != nil {
+		return nil, err
+	}
+	_, perusahaanID, err := s.resolve(email, selectedPerusahaanID)
+	if err != nil {
+		return nil, err
+	}
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	offset := (page - 1) * limit
+
+	rows, total, err := s.layananRepo.ListPublishedByCabangPaged(
+		perusahaanID, cabangID, keyword, limit, offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]bookingdto.PublishedLayananResponse, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, bookingdto.PublishedLayananResponse{
+			LayananID:    row.LayananID,
+			KodeLayanan:  row.KodeLayanan,
+			NamaLayanan:  row.NamaLayanan,
+			HargaLayanan: row.HargaLayanan,
+			Durasi:       row.Durasi,
+		})
+	}
+	return &bookingdto.PublishedLayananListResponse{
+		Items:   items,
+		Page:    page,
+		Limit:   limit,
+		Total:   total,
+		HasMore: int64(offset+len(items)) < total,
+	}, nil
+}
+
 // CreateBooking creates an ONLINE booking after double-booking and quota checks.
 func (s *BookingService) CreateBooking(email string, selectedPerusahaanID *uint64, req bookingdto.CreateBookingRequest) (*bookingdto.BookingResponse, error) {
 	pelangganID, perusahaanID, err := s.resolve(email, selectedPerusahaanID)
@@ -258,6 +319,22 @@ func (s *BookingService) CreateBooking(email string, selectedPerusahaanID *uint6
 		}
 	}
 
+	kodeBooking, err := s.nomorTransaksiRepo.NextKodeBooking(perusahaanID, req.CabangID, bookingDate)
+	if err != nil {
+		return nil, err
+	}
+
+	var publishedRows []model.PublishedLayananRow
+	if len(req.LayananIDs) > 0 {
+		publishedRows, err = s.layananRepo.FindPublishedByIDs(perusahaanID, req.CabangID, req.LayananIDs)
+		if err != nil {
+			return nil, err
+		}
+		if len(publishedRows) != len(req.LayananIDs) {
+			return nil, exception.NewBusinessException("Satu atau lebih layanan tidak tersedia untuk booking")
+		}
+	}
+
 	booking := &model.BookingService{
 		PelangganID:    pelangganID,
 		PerusahaanID:   perusahaanID,
@@ -265,13 +342,38 @@ func (s *BookingService) CreateBooking(email string, selectedPerusahaanID *uint6
 		TanggalBooking: bookingDate,
 		StatusBooking:  model.BookingStatusBooked,
 		ChannelBooking: model.ChannelOnline,
+		Keluhan:        req.Keluhan,
+		KodeBooking:    &kodeBooking,
 		CreatedBy:      &pelangganID,
 	}
 	if err := s.bookingRepo.Create(booking); err != nil {
 		return nil, err
 	}
 
+	if len(publishedRows) > 0 {
+		lineItems := make([]model.BookingServiceLayanan, 0, len(publishedRows))
+		for _, row := range publishedRows {
+			kode := row.KodeLayanan
+			lineItems = append(lineItems, model.BookingServiceLayanan{
+				BookingServiceID:     booking.ID,
+				LayananID:            row.LayananID,
+				KodeLayananSnapshot:  &kode,
+				NamaLayananSnapshot:  row.NamaLayanan,
+				HargaLayananSnapshot: row.HargaLayanan,
+				DurasiSnapshot:       row.Durasi,
+				PerusahaanID:         perusahaanID,
+				CabangID:             req.CabangID,
+			})
+		}
+		if err := s.bookingLayananRepo.BulkCreate(lineItems); err != nil {
+			return nil, err
+		}
+	}
+
 	resp := mapBookingToResponse(booking, cabang)
+	if err := s.attachBookingDetails(&resp); err != nil {
+		return nil, err
+	}
 	return &resp, nil
 }
 
@@ -303,7 +405,9 @@ func (s *BookingService) ListBookings(email string, selectedPerusahaanID *uint64
 
 	items := make([]bookingdto.BookingResponse, 0, len(list))
 	for i := range list {
-		items = append(items, mapBookingToResponse(&list[i], list[i].Cabang))
+		item := mapBookingToResponse(&list[i], list[i].Cabang)
+		_ = s.attachBookingDetails(&item)
+		items = append(items, item)
 	}
 
 	return &bookingdto.BookingListResponse{
@@ -463,7 +567,11 @@ func mapBookingToResponse(b *model.BookingService, cabang *model.Cabang) booking
 		TanggalBooking: b.TanggalBooking,
 		StatusBooking:  b.StatusBooking,
 		ChannelBooking: b.ChannelBooking,
+		Keluhan:        b.Keluhan,
 		CreatedAt:      b.CreatedAt,
+	}
+	if b.KodeBooking != nil {
+		resp.KodeBooking = *b.KodeBooking
 	}
 	if cabang != nil {
 		resp.KodeCabang = cabang.KodeCabang
@@ -475,4 +583,30 @@ func mapBookingToResponse(b *model.BookingService, cabang *model.Cabang) booking
 		}
 	}
 	return resp
+}
+
+func (s *BookingService) attachBookingDetails(resp *bookingdto.BookingResponse) error {
+	items, err := s.bookingLayananRepo.ListByBookingID(resp.ID)
+	if err != nil {
+		return err
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	layananItems := make([]bookingdto.BookingLayananItemResponse, 0, len(items))
+	for _, item := range items {
+		kode := ""
+		if item.KodeLayananSnapshot != nil {
+			kode = *item.KodeLayananSnapshot
+		}
+		layananItems = append(layananItems, bookingdto.BookingLayananItemResponse{
+			LayananID:    item.LayananID,
+			KodeLayanan:  kode,
+			NamaLayanan:  item.NamaLayananSnapshot,
+			HargaLayanan: item.HargaLayananSnapshot,
+			Durasi:       item.DurasiSnapshot,
+		})
+	}
+	resp.LayananItems = layananItems
+	return nil
 }

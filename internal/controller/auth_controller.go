@@ -141,6 +141,61 @@ func (h *AuthController) GoogleAuth(c *fiber.Ctx) error {
 	return c.JSON(response.Success("Google OAuth login berhasil", resp))
 }
 
+// ForgotPassword godoc
+//
+//	@Summary		Minta kode OTP reset password
+//	@Description	Mengirim kode OTP 6 digit ke email untuk reset password
+//	@Tags			Auth
+//	@Accept			json
+//	@Produce		json
+//	@Param			request	body		auth.ForgotPasswordRequest	true	"Email pelanggan"
+//	@Success		200		{object}	response.SwaggerSuccessResponse
+//	@Failure		400		{object}	response.SwaggerErrorResponse
+//	@Router			/api/auth/forgot-password [post]
+func (h *AuthController) ForgotPassword(c *fiber.Ctx) error {
+	var req auth.ForgotPasswordRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
+	}
+	if err := util.ValidateStruct(req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Validasi gagal", err.Error()))
+	}
+
+	log.Printf("[auth] forgot-password request: %s", req.Email)
+	if err := h.authService.RequestPasswordResetOtp(req.Email); err != nil {
+		return err
+	}
+	// Selalu pesan generic — mencegah email enumeration.
+	return c.JSON(response.SuccessNoData("Jika email terdaftar, kode OTP telah dikirim"))
+}
+
+// ResetPassword godoc
+//
+//	@Summary		Reset password dengan kode OTP
+//	@Description	Mengganti password menggunakan kode OTP yang dikirim ke email
+//	@Tags			Auth
+//	@Accept			json
+//	@Produce		json
+//	@Param			request	body		auth.ResetPasswordRequest	true	"Email, OTP, dan password baru"
+//	@Success		200		{object}	response.SwaggerSuccessResponse
+//	@Failure		400		{object}	response.SwaggerErrorResponse
+//	@Router			/api/auth/reset-password [post]
+func (h *AuthController) ResetPassword(c *fiber.Ctx) error {
+	var req auth.ResetPasswordRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Body tidak valid", err.Error()))
+	}
+	if err := util.ValidateStruct(req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Validasi gagal", err.Error()))
+	}
+
+	log.Printf("[auth] reset-password request: %s", req.Email)
+	if err := h.authService.ResetPasswordWithOtp(req.Email, req.Otp, req.NewPassword); err != nil {
+		return err
+	}
+	return c.JSON(response.SuccessNoData("Password berhasil direset"))
+}
+
 // GetProfile godoc
 //
 //	@Summary		Ambil profil pengguna

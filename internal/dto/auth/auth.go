@@ -34,6 +34,16 @@ type SelectPerusahaanRequest struct {
 	PerusahaanID uint64 `json:"perusahaanId" validate:"required"`
 }
 
+type ForgotPasswordRequest struct {
+	Email string `json:"email" validate:"required,email"`
+}
+
+type ResetPasswordRequest struct {
+	Email       string `json:"email" validate:"required,email"`
+	Otp         string `json:"otp" validate:"required,len=6"`
+	NewPassword string `json:"newPassword" validate:"required,min=6"`
+}
+
 type MembershipResponse struct {
 	PerusahaanID   uint64 `json:"perusahaanId"`
 	NamaPerusahaan string `json:"namaPerusahaan"`

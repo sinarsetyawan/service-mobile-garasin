@@ -1,6 +1,7 @@
 package router
 
 import (
+	"mitra-bengkel/internal/config"
 	"mitra-bengkel/internal/controller"
 	"mitra-bengkel/internal/middleware"
 	"mitra-bengkel/internal/repository"
@@ -21,6 +22,7 @@ func Setup(app *fiber.App) {
 	ppRepo := repository.NewPelangganPerusahaanRepository()
 	cabangRepo := repository.NewCabangRepository()
 	bookingRepo := repository.NewBookingRepository()
+	bookingLayananRepo := repository.NewBookingServiceLayananRepository()
 	kuotaRepo := repository.NewKuotaAntrianRepository()
 	antrianRepo := repository.NewAntrianRepository()
 	transaksiRepo := repository.NewTransaksiRepository()
@@ -31,11 +33,15 @@ func Setup(app *fiber.App) {
 	operasionalKhususRepo := repository.NewOperasionalKhususRepository()
 	notificationRepo := repository.NewNotificationRepository()
 	feedbackRepo := repository.NewFeedbackRepository()
+	layananRepo := repository.NewLayananRepository()
+	nomorTransaksiRepo := repository.NewNomorTransaksiRepository()
 
 	loginAttemptService := service.NewLoginAttemptService()
-	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService)
+	otpAttemptService := service.NewOtpAttemptService()
+	emailService := service.NewEmailService(config.App.ResendAPIKey, config.App.ResendFrom)
+	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService, otpAttemptService, emailService)
 	googleService := service.NewGoogleOAuthService(pelangganRepo, ppRepo)
-	bookingService := service.NewBookingService(bookingRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo, antrianRepo, operasionalRepo, operasionalKhususRepo)
+	bookingService := service.NewBookingService(bookingRepo, bookingLayananRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo, antrianRepo, operasionalRepo, operasionalKhususRepo, layananRepo, nomorTransaksiRepo)
 	antrianService := service.NewAntrianService(antrianRepo, cabangRepo, pelangganRepo, ppRepo)
 	transaksiService := service.NewTransaksiService(transaksiRepo, pelangganRepo, ppRepo)
 	penjualanService := service.NewPenjualanService(penjualanRepo, pelangganRepo, ppRepo)
@@ -63,6 +69,8 @@ func Setup(app *fiber.App) {
 	authGroup.Post("/register", authController.Register)
 	authGroup.Post("/google-auth", authController.GoogleAuth)
 	authGroup.Post("/refresh", authController.RefreshToken)
+	authGroup.Post("/forgot-password", authController.ForgotPassword)
+	authGroup.Post("/reset-password", authController.ResetPassword)
 
 	authGroup.Get("/profile", middleware.JwtRequired(), authController.GetProfile)
 	authGroup.Put("/profile", middleware.JwtRequired(), authController.UpdateProfile)
@@ -72,6 +80,7 @@ func Setup(app *fiber.App) {
 	bookingGroup := api.Group("/booking", middleware.JwtRequired())
 	bookingGroup.Get("/bengkel", bookingController.ListBengkel)
 	bookingGroup.Get("/bengkel/nearby", bookingController.ListBengkelNearby)
+	bookingGroup.Get("/bengkel/:id/layanan", bookingController.ListPublishedLayanan)
 	bookingGroup.Get("/bengkel/:id/operasional", bookingController.GetOperasionalBengkel)
 	bookingGroup.Get("/bengkel/:id/operasional-khusus", bookingController.GetOperasionalKhususBengkel)
 	bookingGroup.Get("/", bookingController.ListBookings)

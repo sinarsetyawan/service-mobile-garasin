@@ -1,6 +1,10 @@
 package service
 
 import (
+	"crypto/rand"
+	"fmt"
+	"log"
+	"math/big"
 	"time"
 
 	authdto "mitra-bengkel/internal/dto/auth"
@@ -13,12 +17,15 @@ import (
 )
 
 const rolePelanggan = "pelanggan"
+const otpExpirationMinutes = 10
 
 type AuthService struct {
 	pelangganRepo  *repository.PelangganRepository
 	perusahaanRepo *repository.PerusahaanRepository
 	ppRepo         *repository.PelangganPerusahaanRepository
 	loginAttempt   *LoginAttemptService
+	otpAttempt     *OtpAttemptService
+	emailService   *EmailService
 }
 
 func NewAuthService(
@@ -26,13 +33,88 @@ func NewAuthService(
 	perusahaanRepo *repository.PerusahaanRepository,
 	ppRepo *repository.PelangganPerusahaanRepository,
 	loginAttempt *LoginAttemptService,
+	otpAttempt *OtpAttemptService,
+	emailService *EmailService,
 ) *AuthService {
 	return &AuthService{
 		pelangganRepo:  pelangganRepo,
 		perusahaanRepo: perusahaanRepo,
 		ppRepo:         ppRepo,
 		loginAttempt:   loginAttempt,
+		otpAttempt:     otpAttempt,
+		emailService:   emailService,
 	}
+}
+
+// RequestPasswordResetOtp generates and emails a 6-digit OTP for password
+// reset. Always succeeds from the caller's perspective when the email isn't
+// registered, to avoid leaking which emails have accounts.
+func (s *AuthService) RequestPasswordResetOtp(email string) error {
+	if blocked := s.otpAttempt.GetBlockedSeconds(email); blocked > 0 {
+		return exception.NewBusinessException(s.otpAttempt.GetErrorMessage(blocked))
+	}
+	s.otpAttempt.RequestSent(email)
+
+	pelanggan, err := s.pelangganRepo.FindByEmail(email)
+	if err != nil {
+		return err
+	}
+	if pelanggan == nil {
+		return nil
+	}
+
+	otp, err := generateOtp()
+	if err != nil {
+		return err
+	}
+	expiredAt := time.Now().Add(otpExpirationMinutes * time.Minute)
+	pelanggan.OtpCode = otp
+	pelanggan.OtpExpiredAt = &expiredAt
+	if err := s.pelangganRepo.Save(pelanggan); err != nil {
+		return err
+	}
+
+	if err := s.emailService.SendPasswordResetOtp(pelanggan.Email, pelanggan.Nama, otp); err != nil {
+		log.Printf("[auth] gagal mengirim email OTP reset password ke %s: %v", email, err)
+	}
+	return nil
+}
+
+// ResetPasswordWithOtp validates the OTP previously sent to email and, if
+// valid, sets newPassword as the account's new password.
+func (s *AuthService) ResetPasswordWithOtp(email, otp, newPassword string) error {
+	pelanggan, err := s.pelangganRepo.FindByEmail(email)
+	if err != nil {
+		return err
+	}
+	if pelanggan == nil || pelanggan.OtpCode == "" || pelanggan.OtpCode != otp {
+		return exception.NewBusinessException("Kode OTP tidak valid atau kadaluarsa")
+	}
+	if pelanggan.OtpExpiredAt == nil || time.Now().After(*pelanggan.OtpExpiredAt) {
+		return exception.NewBusinessException("Kode OTP tidak valid atau kadaluarsa")
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	pelanggan.Password = string(hashed)
+	pelanggan.OtpCode = ""
+	pelanggan.OtpExpiredAt = nil
+	if err := s.pelangganRepo.Save(pelanggan); err != nil {
+		return err
+	}
+	s.otpAttempt.RequestSucceeded(email)
+	return nil
+}
+
+func generateOtp() (string, error) {
+	max := big.NewInt(1000000)
+	n, err := rand.Int(rand.Reader, max)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
 func (s *AuthService) Login(req authdto.LoginRequest) (map[string]any, error) {

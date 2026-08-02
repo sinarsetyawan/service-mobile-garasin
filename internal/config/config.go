@@ -23,6 +23,9 @@ type AppConfig struct {
 
 	GoogleOAuthClientID     string
 	GoogleOAuthClientSecret string
+
+	ResendAPIKey string
+	ResendFrom   string
 }
 
 var App *AppConfig
@@ -47,6 +50,9 @@ func Load() {
 
 		GoogleOAuthClientID:     getEnv("GOOGLE_OAUTH_CLIENT_ID", ""),
 		GoogleOAuthClientSecret: getEnv("GOOGLE_OAUTH_CLIENT_SECRET", ""),
+
+		ResendAPIKey: getEnv("RESEND_API_KEY", ""),
+		ResendFrom:   getEnv("RESEND_FROM", "Mitra Garasin <noreply@garasin.com>"),
 	}
 }
 

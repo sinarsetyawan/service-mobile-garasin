@@ -33,6 +33,8 @@ type BookingService struct {
 	PerusahaanID   uint64     `gorm:"column:perusahaan_id" json:"perusahaan_id"`
 	CabangID       uint64     `gorm:"column:cabang_id" json:"cabang_id"`
 	ChannelBooking string     `gorm:"column:jenis_booking" json:"jenis_booking"`
+	Keluhan        *string    `gorm:"column:keluhan" json:"keluhan,omitempty"`
+	KodeBooking    *string    `gorm:"column:kode_booking" json:"kode_booking,omitempty"`
 	CreatedBy      *uint64    `gorm:"column:created_by" json:"created_by,omitempty"`
 	UpdatedBy      *uint64    `gorm:"column:updated_by" json:"updated_by,omitempty"`
 	CreatedAt      time.Time  `gorm:"column:created_at;autoCreateTime" json:"created_at"`
