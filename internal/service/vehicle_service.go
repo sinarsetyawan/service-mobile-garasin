@@ -55,15 +55,16 @@ func (s *VehicleService) resolve(email string, selectedPerusahaanID *uint64) (pe
 	return pelanggan.ID, pp.PerusahaanID, nil
 }
 
-// ListMyVehicles returns active vehicles for the logged-in customer within
-// the selected tenant.
+// ListMyVehicles returns active vehicles for the logged-in customer. Membership
+// in the selected tenant is verified; vehicles are listed pelanggan-scoped (all
+// kendaraan rows for that customer, any perusahaan_id).
 func (s *VehicleService) ListMyVehicles(email string, selectedPerusahaanID *uint64) ([]kendaraandto.VehicleResponse, error) {
-	pelangganID, perusahaanID, err := s.resolve(email, selectedPerusahaanID)
+	pelangganID, _, err := s.resolve(email, selectedPerusahaanID)
 	if err != nil {
 		return nil, err
 	}
 
-	list, err := s.kendaraanRepo.ListActiveByPelangganAndPerusahaan(pelangganID, perusahaanID)
+	list, err := s.kendaraanRepo.ListByPelanggan(pelangganID)
 	if err != nil {
 		return nil, err
 	}

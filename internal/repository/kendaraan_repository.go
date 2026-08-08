@@ -14,12 +14,14 @@ func NewKendaraanRepository() *KendaraanRepository {
 	return &KendaraanRepository{db: config.DB}
 }
 
-// ListActiveByPelangganAndPerusahaan returns active vehicles owned by the
-// customer within the selected tenant, newest first.
-func (r *KendaraanRepository) ListActiveByPelangganAndPerusahaan(pelangganID, perusahaanID uint64) ([]model.Kendaraan, error) {
+// ListByPelanggan returns active vehicles owned by the customer (pelanggan-scoped),
+// regardless of perusahaan_id — aligned with Spring convertToResponse. Soft-deleted
+// rows (status "0" + counter_servis > 0) are excluded.
+func (r *KendaraanRepository) ListByPelanggan(pelangganID uint64) ([]model.Kendaraan, error) {
 	var list []model.Kendaraan
 	err := r.db.
-		Where("pelanggan_id = ? AND perusahaan_id = ? AND status = ?", pelangganID, perusahaanID, "1").
+		Where("pelanggan_id = ?", pelangganID).
+		Where("status = ? OR COALESCE(counter_servis, 0) = 0", "1").
 		Order("created_at DESC").
 		Find(&list).Error
 	return list, err

@@ -18,7 +18,7 @@ func NewVehicleController(vehicleService *service.VehicleService) *VehicleContro
 // ListMyVehicles godoc
 //
 //	@Summary		Kendaraan saya
-//	@Description	Mengambil daftar kendaraan aktif milik pelanggan yang sedang login pada tenant yang dipilih
+//	@Description	Mengambil daftar kendaraan aktif milik pelanggan yang sedang login (pelanggan-scoped; keanggotaan tenant diverifikasi)
 //	@Tags			Kendaraan
 //	@Produce		json
 //	@Security		BearerAuth
