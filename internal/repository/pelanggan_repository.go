@@ -5,6 +5,7 @@ import (
 
 	"mitra-bengkel/internal/config"
 	"mitra-bengkel/internal/model"
+	"mitra-bengkel/internal/util"
 
 	"gorm.io/gorm"
 )
@@ -18,9 +19,10 @@ func NewPelangganRepository() *PelangganRepository {
 }
 
 func (r *PelangganRepository) FindByEmail(email string) (*model.Pelanggan, error) {
+	email = util.NormalizeEmail(email)
 	var pelanggan model.Pelanggan
 	err := r.db.
-		Where("email = ?", email).First(&pelanggan).Error
+		Where("LOWER(email) = ?", email).First(&pelanggan).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -31,15 +33,17 @@ func (r *PelangganRepository) FindByEmail(email string) (*model.Pelanggan, error
 }
 
 func (r *PelangganRepository) ExistsByEmail(email string) (bool, error) {
+	email = util.NormalizeEmail(email)
 	var count int64
-	err := r.db.Model(&model.Pelanggan{}).Where("email = ?", email).Count(&count).Error
+	err := r.db.Model(&model.Pelanggan{}).Where("LOWER(email) = ?", email).Count(&count).Error
 	return count > 0, err
 }
 
 func (r *PelangganRepository) FindByEmailOrProviderID(email, providerID string) (*model.Pelanggan, error) {
+	email = util.NormalizeEmail(email)
 	var pelanggan model.Pelanggan
 	err := r.db.
-		Where("email = ? OR provider_id = ?", email, providerID).First(&pelanggan).Error
+		Where("LOWER(email) = ? OR provider_id = ?", email, providerID).First(&pelanggan).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

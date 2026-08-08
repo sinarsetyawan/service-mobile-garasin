@@ -35,6 +35,7 @@ func Setup(app *fiber.App) {
 	feedbackRepo := repository.NewFeedbackRepository()
 	layananRepo := repository.NewLayananRepository()
 	nomorTransaksiRepo := repository.NewNomorTransaksiRepository()
+	kendaraanRepo := repository.NewKendaraanRepository()
 
 	loginAttemptService := service.NewLoginAttemptService()
 	otpAttemptService := service.NewOtpAttemptService()
@@ -42,13 +43,14 @@ func Setup(app *fiber.App) {
 	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService, otpAttemptService, emailService)
 	googleService := service.NewGoogleOAuthService(pelangganRepo, ppRepo)
 	bookingService := service.NewBookingService(bookingRepo, bookingLayananRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo, antrianRepo, operasionalRepo, operasionalKhususRepo, layananRepo, nomorTransaksiRepo)
-	antrianService := service.NewAntrianService(antrianRepo, cabangRepo, pelangganRepo, ppRepo)
+	antrianService := service.NewAntrianService(antrianRepo, cabangRepo, pelangganRepo, ppRepo, bookingLayananRepo)
 	transaksiService := service.NewTransaksiService(transaksiRepo, pelangganRepo, ppRepo)
 	penjualanService := service.NewPenjualanService(penjualanRepo, pelangganRepo, ppRepo)
 	reminderService := service.NewReminderService(reminderRepo, pelangganRepo, ppRepo)
 	promoService := service.NewPromoService(promoRepo, cabangRepo, pelangganRepo, ppRepo)
 	notificationService := service.NewNotificationService(notificationRepo, pelangganRepo)
 	feedbackService := service.NewFeedbackService(feedbackRepo, transaksiRepo, pelangganRepo, ppRepo)
+	vehicleService := service.NewVehicleService(kendaraanRepo, pelangganRepo, ppRepo)
 
 	authController := controller.NewAuthController(authService, googleService)
 	bookingController := controller.NewBookingController(bookingService)
@@ -59,6 +61,7 @@ func Setup(app *fiber.App) {
 	promoController := controller.NewPromoController(promoService)
 	notificationController := controller.NewNotificationController(notificationService)
 	feedbackController := controller.NewFeedbackController(feedbackService)
+	vehicleController := controller.NewVehicleController(vehicleService)
 
 	app.Use(middleware.JwtAuth())
 
@@ -112,6 +115,9 @@ func Setup(app *fiber.App) {
 	reminderGroup.Get("/", reminderController.ListReminders)
 	reminderGroup.Post("/:id/done", reminderController.MarkDone)
 	reminderGroup.Post("/:id/dismiss", reminderController.Dismiss)
+
+	kendaraanGroup := api.Group("/kendaraan", middleware.JwtRequired())
+	kendaraanGroup.Get("/", vehicleController.ListMyVehicles)
 
 	notificationGroup := api.Group("/notification", middleware.JwtRequired())
 	notificationGroup.Get("/", notificationController.List)

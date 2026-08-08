@@ -50,6 +50,7 @@ func NewAuthService(
 // reset. Always succeeds from the caller's perspective when the email isn't
 // registered, to avoid leaking which emails have accounts.
 func (s *AuthService) RequestPasswordResetOtp(email string) error {
+	email = util.NormalizeEmail(email)
 	if blocked := s.otpAttempt.GetBlockedSeconds(email); blocked > 0 {
 		return exception.NewBusinessException(s.otpAttempt.GetErrorMessage(blocked))
 	}
@@ -83,6 +84,7 @@ func (s *AuthService) RequestPasswordResetOtp(email string) error {
 // ResetPasswordWithOtp validates the OTP previously sent to email and, if
 // valid, sets newPassword as the account's new password.
 func (s *AuthService) ResetPasswordWithOtp(email, otp, newPassword string) error {
+	email = util.NormalizeEmail(email)
 	pelanggan, err := s.pelangganRepo.FindByEmail(email)
 	if err != nil {
 		return err
@@ -118,7 +120,7 @@ func generateOtp() (string, error) {
 }
 
 func (s *AuthService) Login(req authdto.LoginRequest) (map[string]any, error) {
-	email, password := req.Email, req.Password
+	email, password := util.NormalizeEmail(req.Email), req.Password
 	if blocked := s.loginAttempt.GetBlockedSeconds(email); blocked > 0 {
 		return nil, exception.NewBusinessException(s.loginAttempt.GetErrorMessage(blocked))
 	}
@@ -180,6 +182,7 @@ func (s *AuthService) Login(req authdto.LoginRequest) (map[string]any, error) {
 }
 
 func (s *AuthService) Register(req authdto.RegisterRequest) (*authdto.UserResponse, error) {
+	req.Email = util.NormalizeEmail(req.Email)
 	exists, err := s.pelangganRepo.ExistsByEmail(req.Email)
 	if err != nil {
 		return nil, err

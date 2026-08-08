@@ -11,6 +11,8 @@ type Kendaraan struct {
 	Tipe              string    `gorm:"column:tipe" json:"tipe"`
 	Tahun             int       `gorm:"column:tahun" json:"tahun"`
 	KilometerTerakhir int       `gorm:"column:kilometer_terakhir;default:0" json:"kilometer_terakhir"`
+	PerusahaanID      uint64    `gorm:"column:perusahaan_id" json:"perusahaan_id"`
+	Status            string    `gorm:"column:status" json:"status"`
 	CreatedAt         time.Time `gorm:"column:created_at;autoCreateTime" json:"created_at"`
 }
 

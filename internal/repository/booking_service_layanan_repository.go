@@ -36,3 +36,13 @@ func (r *BookingServiceLayananRepository) ListByBookingIDs(bookingIDs []uint64) 
 	err := r.db.Where("booking_service_id IN ?", bookingIDs).Order("booking_service_id ASC, id ASC").Find(&items).Error
 	return items, err
 }
+
+// SumDurasiByBookingID returns the total durasi_snapshot (minutes) for a booking.
+func (r *BookingServiceLayananRepository) SumDurasiByBookingID(bookingID uint64) (int, error) {
+	var total int64
+	err := r.db.Model(&model.BookingServiceLayanan{}).
+		Where("booking_service_id = ?", bookingID).
+		Select("COALESCE(SUM(durasi_snapshot), 0)").
+		Scan(&total).Error
+	return int(total), err
+}

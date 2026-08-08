@@ -40,6 +40,7 @@ func (s *GoogleOAuthService) AuthenticateWithGoogle(idTokenStr string) (*authdto
 	if !emailVerified {
 		return nil, exception.NewBusinessException("Email Google belum terverifikasi")
 	}
+	email = util.NormalizeEmail(email)
 
 	pelanggan, err := s.pelangganRepo.FindByEmailOrProviderID(email, googleID)
 	if err != nil {
