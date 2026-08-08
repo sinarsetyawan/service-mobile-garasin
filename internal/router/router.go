@@ -36,6 +36,7 @@ func Setup(app *fiber.App) {
 	layananRepo := repository.NewLayananRepository()
 	nomorTransaksiRepo := repository.NewNomorTransaksiRepository()
 	kendaraanRepo := repository.NewKendaraanRepository()
+	mekanikRepo := repository.NewMekanikRepository()
 
 	loginAttemptService := service.NewLoginAttemptService()
 	otpAttemptService := service.NewOtpAttemptService()
@@ -43,7 +44,8 @@ func Setup(app *fiber.App) {
 	authService := service.NewAuthService(pelangganRepo, perusahaanRepo, ppRepo, loginAttemptService, otpAttemptService, emailService)
 	googleService := service.NewGoogleOAuthService(pelangganRepo, ppRepo)
 	bookingService := service.NewBookingService(bookingRepo, bookingLayananRepo, kuotaRepo, cabangRepo, pelangganRepo, ppRepo, antrianRepo, operasionalRepo, operasionalKhususRepo, layananRepo, nomorTransaksiRepo)
-	antrianService := service.NewAntrianService(antrianRepo, cabangRepo, pelangganRepo, ppRepo, bookingLayananRepo)
+	queueEstimationService := service.NewQueueEstimationService(antrianRepo, bookingLayananRepo, mekanikRepo, operasionalRepo)
+	antrianService := service.NewAntrianService(antrianRepo, cabangRepo, pelangganRepo, ppRepo, bookingLayananRepo, queueEstimationService)
 	transaksiService := service.NewTransaksiService(transaksiRepo, pelangganRepo, ppRepo)
 	penjualanService := service.NewPenjualanService(penjualanRepo, pelangganRepo, ppRepo)
 	reminderService := service.NewReminderService(reminderRepo, pelangganRepo, ppRepo)

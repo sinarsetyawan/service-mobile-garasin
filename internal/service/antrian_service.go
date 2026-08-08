@@ -9,8 +9,7 @@ import (
 	"mitra-bengkel/internal/repository"
 )
 
-const estimasiPerAntrian = 30 // minutes per queue slot
-const historyLimit = 7        // max riwayat antrian, no pagination
+const historyLimit = 7 // max riwayat antrian, no pagination
 
 type AntrianService struct {
 	antrianRepo        *repository.AntrianRepository
@@ -18,6 +17,7 @@ type AntrianService struct {
 	pelangganRepo      *repository.PelangganRepository
 	ppRepo             *repository.PelangganPerusahaanRepository
 	bookingLayananRepo *repository.BookingServiceLayananRepository
+	queueEstimation    *QueueEstimationService
 }
 
 func NewAntrianService(
@@ -26,6 +26,7 @@ func NewAntrianService(
 	pelangganRepo *repository.PelangganRepository,
 	ppRepo *repository.PelangganPerusahaanRepository,
 	bookingLayananRepo *repository.BookingServiceLayananRepository,
+	queueEstimation *QueueEstimationService,
 ) *AntrianService {
 	return &AntrianService{
 		antrianRepo:        antrianRepo,
@@ -33,6 +34,7 @@ func NewAntrianService(
 		pelangganRepo:      pelangganRepo,
 		ppRepo:             ppRepo,
 		bookingLayananRepo: bookingLayananRepo,
+		queueEstimation:    queueEstimation,
 	}
 }
 
@@ -58,7 +60,7 @@ func (s *AntrianService) resolve(email string) (pelangganID uint64, perusahaanID
 // GetCurrentAntrian returns the active antrian for the logged-in customer,
 // including their queue position and estimated wait time.
 func (s *AntrianService) GetCurrentAntrian(email string) (*antrianDto.AntrianResponse, error) {
-	pelangganID, _, err := s.resolve(email)
+	pelangganID, perusahaanID, err := s.resolve(email)
 	if err != nil {
 		return nil, err
 	}
@@ -71,14 +73,9 @@ func (s *AntrianService) GetCurrentAntrian(email string) (*antrianDto.AntrianRes
 		return nil, exception.NewResourceNotFoundException("Tidak ada antrian aktif")
 	}
 
-	posisi := 0
-	if antrian.StatusAntrian == model.AntrianStatusWaiting {
-		ahead, err := s.antrianRepo.CountAhead(
-			antrian.PerusahaanID, antrian.CabangID, antrian.NomorAntrian, antrian.TanggalAntrian)
-		if err != nil {
-			return nil, err
-		}
-		posisi = int(ahead)
+	estimation, err := s.queueEstimation.Estimate(antrian, perusahaanID)
+	if err != nil {
+		return nil, err
 	}
 
 	durasiMenit, err := s.durasiPengerjaanForAntrian(antrian)
@@ -86,7 +83,7 @@ func (s *AntrianService) GetCurrentAntrian(email string) (*antrianDto.AntrianRes
 		return nil, err
 	}
 
-	return mapAntrianToResponse(antrian, posisi, durasiMenit), nil
+	return mapAntrianToResponse(antrian, estimation, durasiMenit), nil
 }
 
 // GetAntrianHistory returns the logged-in customer's finished antrian history,
@@ -104,7 +101,7 @@ func (s *AntrianService) GetAntrianHistory(email string) ([]antrianDto.AntrianRe
 
 	resp := make([]antrianDto.AntrianResponse, 0, len(list))
 	for i := range list {
-		resp = append(resp, *mapAntrianToResponse(&list[i], 0, nil))
+		resp = append(resp, *mapAntrianToResponse(&list[i], nil, nil))
 	}
 	return resp, nil
 }
@@ -155,12 +152,12 @@ func (s *AntrianService) CreateAntrian(email string, req antrianDto.CreateAntria
 	}
 	antrian.Cabang = cabang
 
-	ahead, err := s.antrianRepo.CountAhead(&perusahaanID, &cabangID, nomorAntrian, today)
+	estimation, err := s.queueEstimation.Estimate(antrian, perusahaanID)
 	if err != nil {
 		return nil, err
 	}
 
-	return mapAntrianToResponse(antrian, int(ahead), nil), nil
+	return mapAntrianToResponse(antrian, estimation, nil), nil
 }
 
 func (s *AntrianService) durasiPengerjaanForAntrian(a *model.Antrian) (*int, error) {
@@ -177,20 +174,39 @@ func (s *AntrianService) durasiPengerjaanForAntrian(a *model.Antrian) (*int, err
 	return &total, nil
 }
 
-func mapAntrianToResponse(a *model.Antrian, posisi int, durasiMenit *int) *antrianDto.AntrianResponse {
+func mapAntrianToResponse(a *model.Antrian, estimation *QueueEstimation, durasiMenit *int) *antrianDto.AntrianResponse {
 	tenantNama := ""
 	if a.Cabang != nil {
 		tenantNama = a.Cabang.NamaCabang
 	}
+
+	posisi := 0
+	estimasiMenit := 0
+	if estimation != nil {
+		posisi = estimation.Posisi
+		estimasiMenit = estimation.EstimasiMenit
+	}
+
 	resp := &antrianDto.AntrianResponse{
 		ID:            a.ID,
 		NomorAntrian:  a.NomorAntrian,
 		TenantNama:    tenantNama,
 		StatusAntrian: a.StatusAntrian,
 		Posisi:        posisi,
-		EstimasiMenit: posisi * estimasiPerAntrian,
+		EstimasiMenit: estimasiMenit,
 		Tanggal:       a.TanggalAntrian.Format(time.RFC3339),
 	}
+
+	if estimation != nil {
+		if estimation.DurasiLayananMenit > 0 {
+			durasi := estimation.DurasiLayananMenit
+			resp.DurasiLayananMenit = &durasi
+		}
+		resp.PerkiraanDipanggil = formatOptionalTime(estimation.PerkiraanDipanggil)
+		resp.PerkiraanSelesai = formatOptionalTime(estimation.PerkiraanSelesai)
+		resp.DisarankanDatang = formatOptionalTime(estimation.DisarankanDatang)
+	}
+
 	if durasiMenit != nil && *durasiMenit > 0 {
 		resp.DurasiPengerjaanMenit = durasiMenit
 	}
@@ -199,4 +215,12 @@ func mapAntrianToResponse(a *model.Antrian, posisi int, durasiMenit *int) *antri
 		resp.NomorLoket = &nl
 	}
 	return resp
+}
+
+func formatOptionalTime(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	formatted := t.Format(time.RFC3339)
+	return &formatted
 }

@@ -71,6 +71,27 @@ func dayBounds(t time.Time) (time.Time, time.Time) {
 	return start, start.Add(24*time.Hour - time.Nanosecond)
 }
 
+// ListActiveByCabangAndDate returns active antrian for a cabang/day ordered by queue number.
+func (r *AntrianRepository) ListActiveByCabangAndDate(
+	perusahaanID *uint64, cabangID *uint64, tanggal time.Time,
+) ([]model.Antrian, error) {
+	startOfDay, endOfDay := dayBounds(tanggal)
+
+	q := r.db.Model(&model.Antrian{}).
+		Where("status_antrian IN ? AND tanggal_antrian BETWEEN ? AND ?",
+			activeStatuses, startOfDay, endOfDay)
+	if perusahaanID != nil {
+		q = q.Where("perusahaan_id = ?", *perusahaanID)
+	}
+	if cabangID != nil {
+		q = q.Where("cabang_id = ?", *cabangID)
+	}
+
+	var list []model.Antrian
+	err := q.Order("nomor_antrian ASC").Find(&list).Error
+	return list, err
+}
+
 // CountAhead counts active antrian on the same cabang and day with a lower
 // nomor_antrian than the given one (i.e. people ahead in line).
 func (r *AntrianRepository) CountAhead(perusahaanID *uint64, cabangID *uint64, nomorAntrian string, tanggal time.Time) (int64, error) {
