@@ -484,6 +484,18 @@ func (s *BookingService) CheckinBooking(email string, selectedPerusahaanID *uint
 		return nil, exception.NewBusinessException("Check-in hanya bisa dilakukan pada tanggal booking")
 	}
 
+	// Validasi jam operasional: check-in ditolak jika sudah melewati jam tutup
+	// cabang hari ini. Jika tidak ada jadwal untuk hari ini (termasuk hari
+	// libur) atau jam tutup tidak valid/tidak diset, validasi dilewati.
+	todayOperasional := operasionalForDate(now, booking.CabangID, s.operasionalRepo)
+	if todayOperasional != nil {
+		jamTutup := effectiveJamTutup(now, todayOperasional.JamBuka, todayOperasional.JamTutup)
+		if jamTutup != nil && now.After(*jamTutup) {
+			return nil, exception.NewBusinessException(fmt.Sprintf(
+				"Check-in tidak dapat dilakukan, bengkel sudah tutup pukul %s", jamTutup.Format("15:04")))
+		}
+	}
+
 	// Validasi QR: kode cabang yang di-scan harus cocok dengan cabang booking.
 	cabang, err := s.cabangRepo.FindByIDAndPerusahaanID(booking.CabangID, perusahaanID)
 	if err != nil {
